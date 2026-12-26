@@ -300,10 +300,15 @@ CREATE POLICY "showtime_seats_public_read"
   ON public.showtime_seats FOR SELECT
   TO anon, authenticated
   USING (
-    EXISTS (
-      SELECT 1 FROM public.showtimes s
+    public.is_admin()
+    OR EXISTS (
+      SELECT 1
+      FROM public.showtimes s
+      INNER JOIN public.movies m ON m.id = s.movie_id
       WHERE s.id = showtime_id
-        AND (s.status IN ('scheduled', 'sold_out') OR public.is_admin())
+        AND s.status IN ('scheduled', 'sold_out')
+        AND m.status = 'published'
+        AND m.cinema_available = true
     )
   );
 

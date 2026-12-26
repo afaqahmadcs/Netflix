@@ -165,13 +165,24 @@ BEGIN
     RAISE EXCEPTION 'Unsupported simulated payment method.';
   END IF;
 
-  -- 3. Validate showtime is open and upcoming
-  SELECT id, status, starts_at INTO v_showtime
-  FROM public.showtimes
-  WHERE id = p_showtime_id;
+  -- 3. Validate showtime is open, upcoming, and parent movie is published & cinema-enabled
+  SELECT
+    s.id,
+    s.status,
+    s.starts_at,
+    m.status AS movie_status,
+    m.cinema_available AS movie_cinema_available
+    INTO v_showtime
+  FROM public.showtimes s
+  INNER JOIN public.movies m ON m.id = s.movie_id
+  WHERE s.id = p_showtime_id;
 
   IF NOT FOUND OR v_showtime.status <> 'scheduled' THEN
     RAISE EXCEPTION 'This showtime is no longer open for booking.';
+  END IF;
+
+  IF v_showtime.movie_status <> 'published' OR v_showtime.movie_cinema_available = false THEN
+    RAISE EXCEPTION 'Bookings are closed because this movie is not published for cinema screening.';
   END IF;
 
   IF v_showtime.starts_at <= now() THEN

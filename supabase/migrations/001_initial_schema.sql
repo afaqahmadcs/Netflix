@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 CREATE INDEX IF NOT EXISTS idx_profiles_role_id ON public.profiles(role_id);
 CREATE INDEX IF NOT EXISTS idx_profiles_is_active ON public.profiles(is_active);
 
+DROP TRIGGER IF EXISTS trg_profiles_updated_at ON public.profiles;
 CREATE TRIGGER trg_profiles_updated_at
   BEFORE UPDATE ON public.profiles
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -142,6 +143,7 @@ CREATE INDEX IF NOT EXISTS idx_movies_release_date ON public.movies(release_date
 CREATE INDEX IF NOT EXISTS idx_movies_release_year ON public.movies(release_year DESC);
 CREATE INDEX IF NOT EXISTS idx_movies_language ON public.movies(language);
 
+DROP TRIGGER IF EXISTS trg_movies_updated_at ON public.movies;
 CREATE TRIGGER trg_movies_updated_at
   BEFORE UPDATE ON public.movies
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -159,6 +161,7 @@ CREATE TABLE IF NOT EXISTS public.genres (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+DROP TRIGGER IF EXISTS trg_genres_updated_at ON public.genres;
 CREATE TRIGGER trg_genres_updated_at
   BEFORE UPDATE ON public.genres
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -191,6 +194,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_trailers_one_primary_per_movie
   ON public.trailers(movie_id)
   WHERE (is_primary = true AND is_active = true);
 
+DROP TRIGGER IF EXISTS trg_trailers_updated_at ON public.trailers;
 CREATE TRIGGER trg_trailers_updated_at
   BEFORE UPDATE ON public.trailers
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -216,6 +220,7 @@ CREATE TABLE IF NOT EXISTS public.ott_providers (
   )
 );
 
+DROP TRIGGER IF EXISTS trg_ott_providers_updated_at ON public.ott_providers;
 CREATE TRIGGER trg_ott_providers_updated_at
   BEFORE UPDATE ON public.ott_providers
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -238,6 +243,7 @@ CREATE INDEX IF NOT EXISTS idx_movie_ott_movie_id ON public.movie_ott_availabili
 CREATE INDEX IF NOT EXISTS idx_movie_ott_provider_id ON public.movie_ott_availability(provider_id);
 CREATE INDEX IF NOT EXISTS idx_movie_ott_region ON public.movie_ott_availability(region_code);
 
+DROP TRIGGER IF EXISTS trg_movie_ott_updated_at ON public.movie_ott_availability;
 CREATE TRIGGER trg_movie_ott_updated_at
   BEFORE UPDATE ON public.movie_ott_availability
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -266,6 +272,7 @@ CREATE TABLE IF NOT EXISTS public.cinemas (
 CREATE INDEX IF NOT EXISTS idx_cinemas_city ON public.cinemas(city);
 CREATE INDEX IF NOT EXISTS idx_cinemas_status ON public.cinemas(status);
 
+DROP TRIGGER IF EXISTS trg_cinemas_updated_at ON public.cinemas;
 CREATE TRIGGER trg_cinemas_updated_at
   BEFORE UPDATE ON public.cinemas
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -284,6 +291,7 @@ CREATE TABLE IF NOT EXISTS public.halls (
 
 CREATE INDEX IF NOT EXISTS idx_halls_cinema_id ON public.halls(cinema_id);
 
+DROP TRIGGER IF EXISTS trg_halls_updated_at ON public.halls;
 CREATE TRIGGER trg_halls_updated_at
   BEFORE UPDATE ON public.halls
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -329,6 +337,7 @@ CREATE INDEX IF NOT EXISTS idx_showtimes_hall_id ON public.showtimes(hall_id);
 CREATE INDEX IF NOT EXISTS idx_showtimes_starts_at ON public.showtimes(starts_at);
 CREATE INDEX IF NOT EXISTS idx_showtimes_status ON public.showtimes(status);
 
+DROP TRIGGER IF EXISTS trg_showtimes_updated_at ON public.showtimes;
 CREATE TRIGGER trg_showtimes_updated_at
   BEFORE UPDATE ON public.showtimes
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -353,6 +362,7 @@ CREATE TABLE IF NOT EXISTS public.showtime_seats (
 CREATE INDEX IF NOT EXISTS idx_showtime_seats_showtime_state
   ON public.showtime_seats(showtime_id, state);
 
+DROP TRIGGER IF EXISTS trg_showtime_seats_updated_at ON public.showtime_seats;
 CREATE TRIGGER trg_showtime_seats_updated_at
   BEFORE UPDATE ON public.showtime_seats
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -381,6 +391,7 @@ CREATE INDEX IF NOT EXISTS idx_bookings_showtime_id ON public.bookings(showtime_
 CREATE INDEX IF NOT EXISTS idx_bookings_status ON public.bookings(status);
 CREATE INDEX IF NOT EXISTS idx_bookings_created_at ON public.bookings(created_at DESC);
 
+DROP TRIGGER IF EXISTS trg_bookings_updated_at ON public.bookings;
 CREATE TRIGGER trg_bookings_updated_at
   BEFORE UPDATE ON public.bookings
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -426,6 +437,7 @@ CREATE INDEX IF NOT EXISTS idx_payments_booking_id ON public.payments(booking_id
 CREATE INDEX IF NOT EXISTS idx_payments_status ON public.payments(status);
 CREATE INDEX IF NOT EXISTS idx_payments_created_at ON public.payments(created_at DESC);
 
+DROP TRIGGER IF EXISTS trg_payments_updated_at ON public.payments;
 CREATE TRIGGER trg_payments_updated_at
   BEFORE UPDATE ON public.payments
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -450,6 +462,7 @@ CREATE TABLE IF NOT EXISTS public.reviews (
 CREATE INDEX IF NOT EXISTS idx_reviews_movie_status ON public.reviews(movie_id, moderation_status);
 CREATE INDEX IF NOT EXISTS idx_reviews_user_id ON public.reviews(user_id);
 
+DROP TRIGGER IF EXISTS trg_reviews_updated_at ON public.reviews;
 CREATE TRIGGER trg_reviews_updated_at
   BEFORE UPDATE ON public.reviews
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
