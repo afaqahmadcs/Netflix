@@ -57,10 +57,9 @@ export async function checkSupabaseConnection() {
   }
 
   try {
-    const { error } = await supabase
-      .from('genres')
-      .select('id', { head: true, count: 'exact' })
-      .limit(1);
+    // Use a real GET (not head:true) so PostgREST reliably surfaces PGRST205 / 404
+    // when migrations have not been applied yet.
+    const { error } = await supabase.from('genres').select('id').limit(1);
 
     if (error) {
       return {
