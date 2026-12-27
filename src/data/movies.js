@@ -1,6 +1,6 @@
 /**
- * CineVerse movie catalog extracted from Stitch reference:
- * `cineverse_desktop_homepage/code.html`
+ * Netflix movie catalog extracted from Stitch reference:
+ * `netflix_desktop_homepage/code.html`
  *
  * Asset note:
  * - `eclipse-protocol.jpg` & `lahore-noir.jpg` are original Stitch embedded 16:9 artwork.
