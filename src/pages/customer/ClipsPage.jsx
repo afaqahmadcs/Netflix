@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
   Info,
   Plus,
   Share2,
@@ -13,6 +14,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { MobileBottomNav } from '../../components/customer';
+import { VERTICAL_SHORTS_CLIPS } from '../../data/shortsClips';
 import { useEngagement } from '../../context/EngagementContext';
 import { usePreviewSound } from '../../hooks/usePreviewSound';
 import { fetchPublishedCatalog, shuffleArray } from '../../services';
@@ -20,29 +22,34 @@ import { buildMovieDetailsPath, ROUTES } from '../../routes/routePaths';
 import { cn } from '../../utils/formatters';
 import {
   buildYouTubePreviewEmbedUrl,
+  buildYouTubeThumbnailUrl,
+  buildYouTubeWatchUrl,
   sendYouTubeMuteCommand,
 } from '../../utils/youtube';
 
-function ClipSlide({ movie, isActive, onToggleMute, isMuted }) {
-  const { isInWatchlist, isLiked, toggleWatchlist, toggleLike, showToast, recordTrailerView } =
-    useEngagement();
+function normalizeKey(str) {
+  return String(str || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+function ClipSlide({ clip, isActive, onToggleMute, isMuted }) {
+  const { isInWatchlist, isLiked, toggleWatchlist, toggleLike, showToast } = useEngagement();
   const iframeRef = useRef(null);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const initialMutedRef = useRef(isMuted);
 
-  const trailer = movie.primaryTrailer || movie.trailers?.[0];
-  const videoId = trailer?.youtubeVideoId || null;
-  const saved = isInWatchlist(movie.id);
-  const liked = isLiked(movie.id);
+  const videoId = clip.youtubeVideoId;
+  const linkedMovie = clip.movie || null;
+  const saved = linkedMovie ? isInWatchlist(linkedMovie.id) : false;
+  const liked = linkedMovie ? isLiked(linkedMovie.id) : false;
+  const watchUrl = buildYouTubeWatchUrl(videoId);
 
   useEffect(() => {
-    if (isActive && trailer) {
+    if (isActive) {
       initialMutedRef.current = isMuted;
       setIframeLoaded(false);
-      recordTrailerView(movie.id, trailer.id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isActive, movie.id]);
+  }, [isActive, clip.id]);
 
   useEffect(() => {
     if (isActive && iframeLoaded && iframeRef.current) {
@@ -51,179 +58,194 @@ function ClipSlide({ movie, isActive, onToggleMute, isMuted }) {
   }, [isMuted, isActive, iframeLoaded]);
 
   const handleShare = async () => {
-    const shareUrl = `${window.location.origin}${buildMovieDetailsPath(movie.slug)}`;
+    const shareUrl = linkedMovie
+      ? `${window.location.origin}${buildMovieDetailsPath(linkedMovie.slug)}`
+      : watchUrl;
     try {
       if (navigator.share) {
-        await navigator.share({ title: movie.title, url: shareUrl });
+        await navigator.share({ title: clip.title, url: shareUrl });
       } else {
         await navigator.clipboard.writeText(shareUrl);
-        showToast('Title link copied to clipboard.');
+        showToast('Clip link copied to clipboard.');
       }
     } catch {
       // Ignore cancelled share dialog
     }
   };
 
-  const embedUrl =
-    isActive && videoId
-      ? buildYouTubePreviewEmbedUrl(videoId, { muted: initialMutedRef.current })
-      : null;
+  const embedUrl = isActive
+    ? buildYouTubePreviewEmbedUrl(videoId, { muted: initialMutedRef.current })
+    : null;
 
-  const metaTags = [
-    ...new Set([
-      movie.contentTypeLabel,
-      movie.releaseYear,
-      ...(movie.genres || []).slice(0, 2).map((g) => g.name),
-    ].filter(Boolean)),
-  ];
-
-  const bgImage = movie.posterUrl || movie.backdropUrl || trailer?.thumbnailUrl || null;
+  const bgImage =
+    linkedMovie?.posterUrl ||
+    linkedMovie?.backdropUrl ||
+    buildYouTubeThumbnailUrl(videoId, 'hqdefault');
 
   return (
     <article
       data-clip-slide
       className="relative flex h-[100dvh] w-full shrink-0 snap-start items-center justify-center overflow-hidden bg-black"
     >
-      {/* Crisp ambient blurred poster background */}
+      {/* Ambient blurred background on desktop */}
       {bgImage && (
         <img
           src={bgImage}
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl"
+          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-2xl"
         />
       )}
 
-      {/* Centered Poster / Live Trailer Frame */}
-      <div className="relative h-full w-full max-w-[460px] overflow-hidden bg-[#0a0a0b] md:h-[92dvh] md:rounded-[20px] md:border md:border-white/10 md:shadow-[0_30px_90px_rgba(0,0,0,0.9)]">
+      {/* Full 9:16 Vertical Shorts Stage */}
+      <div className="relative h-full w-full max-w-[460px] overflow-hidden bg-[#0a0a0b] md:aspect-[9/16] md:h-[94dvh] md:w-auto md:rounded-[20px] md:border md:border-white/10 md:shadow-[0_30px_90px_rgba(0,0,0,0.9)]">
         {bgImage && (
           <img
             src={bgImage}
-            alt={movie.title}
-            className="absolute inset-0 h-full w-full object-cover object-center opacity-85"
+            alt={clip.title}
+            className="absolute inset-0 h-full w-full object-cover object-center opacity-90"
           />
         )}
 
-        {/* Active YouTube trailer centered in crisp 16:9 inside vertical frame (no cut-off!) */}
+        {/* Full-bleed vertical 9:16 YouTube Short iframe */}
         {embedUrl && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-            <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-black shadow-2xl">
-              <iframe
-                ref={iframeRef}
-                key={embedUrl}
-                src={embedUrl}
-                width="100%"
-                height="100%"
-                tabIndex={-1}
-                title={`${movie.title} trailer clip`}
-                allow="autoplay; encrypted-media; picture-in-picture"
-                referrerPolicy="strict-origin-when-cross-origin"
-                onLoad={() => setIframeLoaded(true)}
-                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
-                className={cn(
-                  'border-0 transition-opacity duration-500',
-                  iframeLoaded ? 'opacity-100' : 'opacity-0'
-                )}
-              />
-            </div>
-          </div>
+          <iframe
+            ref={iframeRef}
+            key={embedUrl}
+            src={embedUrl}
+            width="100%"
+            height="100%"
+            tabIndex={-1}
+            title={`${clip.title} vertical short`}
+            allow="autoplay; encrypted-media; picture-in-picture"
+            referrerPolicy="strict-origin-when-cross-origin"
+            onLoad={() => setIframeLoaded(true)}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              minWidth: '100%',
+              minHeight: '100%',
+              border: 0,
+            }}
+            className={cn(
+              'transition-opacity duration-300',
+              iframeLoaded ? 'opacity-100' : 'opacity-0'
+            )}
+          />
         )}
 
         {/* Scrims for legible overlay UI */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/80 via-black/30 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/95 via-black/55 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-28 bg-gradient-to-b from-black/75 via-black/25 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-60 bg-gradient-to-t from-black/95 via-black/45 to-transparent" />
 
-        {/* Right-side Circular Action Stack (matches 1000659971.jpg!) */}
-        <div className="absolute bottom-44 right-3.5 z-20 flex flex-col items-center gap-3 md:bottom-24">
+        {/* Right-side Circular Action Stack */}
+        <div className="absolute bottom-40 right-3.5 z-20 flex flex-col items-center gap-3 md:bottom-24">
           <button
             type="button"
             onClick={onToggleMute}
-            aria-label={isMuted ? 'Unmute trailer' : 'Mute trailer'}
+            aria-label={isMuted ? 'Unmute short' : 'Mute short'}
             className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white backdrop-blur-md transition-transform active:scale-90"
           >
             {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
           </button>
 
-          <button
-            type="button"
-            onClick={() => toggleWatchlist(movie.id, movie.title)}
-            aria-label={saved ? 'Remove from My List' : 'Add to My List'}
-            className="flex flex-col items-center gap-1"
-          >
-            <span
-              className={cn(
-                'inline-flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-90',
-                saved
-                  ? 'border-white bg-white/20 text-white'
-                  : 'border-white/25 bg-black/55 text-white'
-              )}
-            >
-              {saved ? <Check size={20} strokeWidth={2.5} /> : <Plus size={20} strokeWidth={2.4} />}
-            </span>
-          </button>
+          {linkedMovie && (
+            <>
+              <button
+                type="button"
+                onClick={() => toggleWatchlist(linkedMovie.id, linkedMovie.title)}
+                aria-label={saved ? 'Remove from My List' : 'Add to My List'}
+                className={cn(
+                  'inline-flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-90',
+                  saved
+                    ? 'border-white bg-white/20 text-white'
+                    : 'border-white/25 bg-black/55 text-white'
+                )}
+              >
+                {saved ? <Check size={20} strokeWidth={2.5} /> : <Plus size={20} strokeWidth={2.4} />}
+              </button>
 
-          <button
-            type="button"
-            onClick={() => toggleLike(movie.id, movie.title)}
-            aria-label={liked ? 'Unlike' : 'Like'}
-            className={cn(
-              'inline-flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-90',
-              liked
-                ? 'border-white bg-white/20 text-white'
-                : 'border-white/25 bg-black/55 text-white'
-            )}
-          >
-            <ThumbsUp size={18} fill={liked ? 'currentColor' : 'none'} />
-          </button>
+              <button
+                type="button"
+                onClick={() => toggleLike(linkedMovie.id, linkedMovie.title)}
+                aria-label={liked ? 'Unlike' : 'Like'}
+                className={cn(
+                  'inline-flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-md transition-transform active:scale-90',
+                  liked
+                    ? 'border-white bg-white/20 text-white'
+                    : 'border-white/25 bg-black/55 text-white'
+                )}
+              >
+                <ThumbsUp size={18} fill={liked ? 'currentColor' : 'none'} />
+              </button>
+            </>
+          )}
 
           <button
             type="button"
             onClick={handleShare}
-            aria-label={`Share ${movie.title}`}
+            aria-label={`Share ${clip.title}`}
             className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white backdrop-blur-md transition-transform active:scale-90"
           >
             <Share2 size={18} />
           </button>
 
-          <Link
-            to={buildMovieDetailsPath(movie.slug)}
-            aria-label={`Details for ${movie.title}`}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white backdrop-blur-md transition-transform active:scale-90"
-          >
-            <Info size={19} />
-          </Link>
+          {linkedMovie ? (
+            <Link
+              to={buildMovieDetailsPath(linkedMovie.slug)}
+              aria-label={`Details for ${clip.title}`}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white backdrop-blur-md transition-transform active:scale-90"
+            >
+              <Info size={19} />
+            </Link>
+          ) : (
+            <a
+              href={watchUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Watch ${clip.title} on YouTube`}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white backdrop-blur-md transition-transform active:scale-90"
+            >
+              <ExternalLink size={18} />
+            </a>
+          )}
         </div>
 
-        {/* Bottom-left Title, Tags, Synopsis + Circular Poster Chip (matches 1000659971.jpg!) */}
+        {/* Bottom-left Title & Metadata + Circular Poster Chip */}
         <div className="absolute inset-x-0 bottom-24 z-20 flex items-end justify-between gap-3 px-4 md:bottom-6">
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <h2 className="font-display text-[1.35rem] font-black leading-tight text-white drop-shadow line-clamp-2">
-              {movie.title}
+          <div className="min-w-0 flex-1 space-y-1">
+            <h2 className="font-display text-[1.3rem] font-black leading-tight text-white drop-shadow line-clamp-2">
+              {clip.title}
             </h2>
-            {metaTags.length > 0 && (
-              <p className="truncate text-[12px] font-semibold text-[#e5e5e7]">
-                {metaTags.join(' • ')}
-              </p>
-            )}
-            {movie.description && (
-              <p className="line-clamp-2 text-[12.5px] leading-snug text-[#d4d4d8]">
-                {movie.description}
-              </p>
-            )}
+            <p className="truncate text-[12px] font-semibold text-[#e5e5e7]">
+              9:16 Short Clip{linkedMovie?.releaseYear ? ` • ${linkedMovie.releaseYear}` : ''}
+            </p>
           </div>
 
-          <Link
-            to={buildMovieDetailsPath(movie.slug)}
-            className="h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-white/70 bg-[#18181b] shadow-lg"
-          >
-            {bgImage && (
+          {linkedMovie ? (
+            <Link
+              to={buildMovieDetailsPath(linkedMovie.slug)}
+              className="h-12 w-12 shrink-0 overflow-hidden rounded-full border-2 border-white/75 bg-[#18181b] shadow-lg"
+            >
               <img
-                src={movie.posterUrl || bgImage}
+                src={linkedMovie.posterUrl || bgImage}
                 alt=""
                 className="h-full w-full object-cover object-top"
               />
-            )}
-          </Link>
+            </Link>
+          ) : (
+            <a
+              href={watchUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="h-12 w-12 shrink-0 overflow-hidden rounded-full border-2 border-white/75 bg-[#18181b] shadow-lg"
+            >
+              <img src={bgImage} alt="" className="h-full w-full object-cover" />
+            </a>
+          )}
         </div>
       </div>
     </article>
@@ -231,39 +253,39 @@ function ClipSlide({ movie, isActive, onToggleMute, isMuted }) {
 }
 
 /**
- * Full-screen vertical Shorts / Clips trailer discovery feed (/clips).
- * Matches uploaded mobile reference 1000659971.jpg with real Supabase YouTube trailers.
+ * Full-screen vertical 9:16 Shorts feed (/clips).
+ * Displays all curated Phase 6 & Phase 7 vertical YouTube Shorts clips freshly shuffled on EVERY visit.
  */
 export default function ClipsPage() {
   const { isMuted, toggleMute } = usePreviewSound();
-  const [clips, setClips] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [clips, setClips] = useState(() => shuffleArray(VERTICAL_SHORTS_CLIPS));
   const [activeIndex, setActiveIndex] = useState(0);
   const containerRef = useRef(null);
 
-  const loadClips = useCallback(async () => {
-    setLoading(true);
+  const enrichWithCatalog = useCallback(async () => {
     try {
       const catalog = await fetchPublishedCatalog();
-      const playable = catalog.filter(
-        (m) =>
-          m.primaryTrailer?.youtubeVideoId &&
-          m.primaryTrailer.embedStatus !== 'restricted' &&
-          m.primaryTrailer.embedStatus !== 'unavailable'
+      const byTitle = new Map();
+      for (const m of catalog || []) {
+        const key = normalizeKey(m.title);
+        if (key && !byTitle.has(key)) byTitle.set(key, m);
+      }
+      setClips((prev) =>
+        prev.map((c) => ({
+          ...c,
+          movie: byTitle.get(normalizeKey(c.title)) || null,
+        }))
       );
-      setClips(shuffleArray(playable));
     } catch {
-      setClips([]);
-    } finally {
-      setLoading(false);
+      // Standalone Shorts clips still play perfectly even if catalog fetch fails
     }
   }, []);
 
   useEffect(() => {
-    loadClips();
-  }, [loadClips]);
+    enrichWithCatalog();
+  }, [enrichWithCatalog]);
 
-  // Track which vertical clip is currently visible
+  // Track which vertical short is currently active
   useEffect(() => {
     const root = containerRef.current;
     if (!root || !clips.length) return undefined;
@@ -308,14 +330,12 @@ export default function ClipsPage() {
           <ArrowLeft size={20} />
         </Link>
 
-        <div className="flex items-center gap-2">
-          <span className="rounded-full border border-white/15 bg-black/55 px-3 py-1 text-[12px] font-semibold tracking-wide text-white backdrop-blur-md">
-            Shorts {progressText && `• ${progressText}`}
-          </span>
-        </div>
+        <span className="rounded-full border border-white/15 bg-black/55 px-3 py-1 text-[12px] font-semibold tracking-wide text-white backdrop-blur-md">
+          Shorts {progressText && `• ${progressText}`}
+        </span>
       </div>
 
-      {/* Desktop Up/Down Step Controls */}
+      {/* Desktop Up/Down Controls */}
       {clips.length > 1 && (
         <div className="fixed right-6 top-1/2 z-40 hidden -translate-y-1/2 flex-col gap-3 md:flex">
           <button
@@ -339,36 +359,20 @@ export default function ClipsPage() {
         </div>
       )}
 
-      {loading ? (
-        <div className="flex h-full items-center justify-center">
-          <div className="nf-shimmer h-[78dvh] w-[92vw] max-w-[420px] rounded-[20px]" />
-        </div>
-      ) : clips.length === 0 ? (
-        <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-          <p className="text-lg font-bold">No trailer clips available</p>
-          <Link
-            to={ROUTES.HOME}
-            className="mt-4 rounded-full bg-white px-5 py-2 text-sm font-semibold text-black"
-          >
-            Back to Home
-          </Link>
-        </div>
-      ) : (
-        <div
-          ref={containerRef}
-          className="no-scrollbar h-[100dvh] w-full snap-y snap-mandatory overflow-y-auto scroll-smooth"
-        >
-          {clips.map((movie, idx) => (
-            <ClipSlide
-              key={movie.id}
-              movie={movie}
-              isActive={idx === activeIndex}
-              isMuted={isMuted}
-              onToggleMute={toggleMute}
-            />
-          ))}
-        </div>
-      )}
+      <div
+        ref={containerRef}
+        className="no-scrollbar h-[100dvh] w-full snap-y snap-mandatory overflow-y-auto scroll-smooth"
+      >
+        {clips.map((clip, idx) => (
+          <ClipSlide
+            key={clip.id}
+            clip={clip}
+            isActive={idx === activeIndex}
+            isMuted={isMuted}
+            onToggleMute={toggleMute}
+          />
+        ))}
+      </div>
 
       <MobileBottomNav />
     </div>
