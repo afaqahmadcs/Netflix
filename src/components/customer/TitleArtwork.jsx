@@ -49,6 +49,7 @@ export default function TitleArtwork({
         src={activeSrc}
         alt={displayTitle}
         loading={loading}
+        decoding="async"
         onError={() => setCandidateIdx((prev) => prev + 1)}
         className={cn(
           'h-full w-full object-cover object-center',

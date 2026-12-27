@@ -10,11 +10,13 @@ import {
   TrailerPlayerModal,
 } from '../../components/customer';
 import { useEngagement } from '../../context/EngagementContext';
+import { useIsDesktop } from '../../hooks/useIsDesktop';
 import { buildHomepageSections, fetchPublishedCatalog, shuffleArray } from '../../services';
 import { ROUTES } from '../../routes/routePaths';
 
 export default function HomePage() {
   const { recordTrailerView } = useEngagement();
+  const isDesktop = useIsDesktop();
   const [titles, setTitles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -130,40 +132,42 @@ export default function HomePage() {
 
   return (
     <div className="flex w-full min-w-0 flex-col bg-[#141414] pb-6 md:pb-20 overflow-x-clip">
-      {/* Dedicated Mobile Home (<768px): Tall 4:5 Portrait Hero + 3-Col 2:3 Poster Rows */}
-      <MobileHomeView
-        heroMovie={sections.heroTitles[0]}
-        rows={rows}
-        onSelectMovie={setSelectedTitle}
-        onPlayTrailer={handlePlayTrailer}
-      />
-
-      {/* Desktop Home (>=768px) — Untouched */}
-      <div className="hidden md:flex md:w-full md:min-w-0 md:flex-col">
-        {/* 1. Shuffled 2026 Netflix Rounded Inset Billboard Hero */}
-        <HeroBanner
-          movie={sections.heroTitles[0]}
-          movies={sections.heroTitles}
+      {!isDesktop ? (
+        /* Dedicated Mobile Home (<768px): mounts ONLY mobile tree (50%+ lighter DOM & faster!) */
+        <MobileHomeView
+          heroMovie={sections.heroTitles[0]}
+          rows={rows}
           onSelectMovie={setSelectedTitle}
           onPlayTrailer={handlePlayTrailer}
         />
+      ) : (
+        /* Desktop Home (>=768px): mounts ONLY desktop tree (no hidden duplicate images/videos) */
+        <div className="flex w-full min-w-0 flex-col">
+          {/* 1. Shuffled 2026 Netflix Rounded Inset Billboard Hero */}
+          <HeroBanner
+            movie={sections.heroTitles[0]}
+            movies={sections.heroTitles}
+            onSelectMovie={setSelectedTitle}
+            onPlayTrailer={handlePlayTrailer}
+          />
 
-        {/* 2. Rich Dynamic Shuffled Netflix-Style Rows */}
-        <div className="relative z-20 mt-2 flex min-w-0 flex-col gap-9 sm:gap-10">
-          {rows.map((row) => (
-            <MovieCarousel
-              key={row.id}
-              id={row.id}
-              title={row.title}
-              actionLabel={row.actionLabel}
-              actionTo={row.actionTo}
-              movies={row.movies}
-              onSelectMovie={setSelectedTitle}
-              onPlayTrailer={handlePlayTrailer}
-            />
-          ))}
+          {/* 2. Rich Dynamic Shuffled Netflix-Style Rows */}
+          <div className="relative z-20 mt-2 flex min-w-0 flex-col gap-9 sm:gap-10">
+            {rows.map((row) => (
+              <MovieCarousel
+                key={row.id}
+                id={row.id}
+                title={row.title}
+                actionLabel={row.actionLabel}
+                actionTo={row.actionTo}
+                movies={row.movies}
+                onSelectMovie={setSelectedTitle}
+                onPlayTrailer={handlePlayTrailer}
+              />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* 2026 Netflix More Info Modal (Image 1) */}
       <MovieQuickViewModal

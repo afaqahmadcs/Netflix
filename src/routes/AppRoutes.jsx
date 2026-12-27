@@ -1,44 +1,55 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AdminLayout, AuthLayout, CustomerLayout } from '../layouts';
 import { ProtectedAdminRoute } from '../components/common';
 import { ROUTES } from './routePaths';
 
-// Customer pages (8)
+// Eagerly keep primary Home lightweight; code-split everything else for blazing-fast mobile loads
 import HomePage from '../pages/customer/HomePage';
-import MoviesPage from '../pages/customer/MoviesPage';
-import ClipsPage from '../pages/customer/ClipsPage';
-import SearchPage from '../pages/customer/SearchPage';
-import MyNetflixPage from '../pages/customer/MyNetflixPage';
-import MovieDetailsPage from '../pages/customer/MovieDetailsPage';
-import SeatSelectionPage from '../pages/customer/SeatSelectionPage';
-import CheckoutPage from '../pages/customer/CheckoutPage';
-import BookingConfirmationPage from '../pages/customer/BookingConfirmationPage';
-import AuthPage from '../pages/customer/AuthPage';
-import MyBookingsPage from '../pages/customer/MyBookingsPage';
-import ProfileSelectionPage from '../pages/customer/ProfileSelectionPage';
-import ManageProfilePage from '../pages/customer/ManageProfilePage';
-import AccountPage from '../pages/customer/AccountPage';
-import AppSettingsPage from '../pages/customer/AppSettingsPage';
-import HelpCenterPage from '../pages/customer/HelpCenterPage';
 
-// Admin pages (6 core modules + 2 movie form sub-routes + Coming Soon settings)
-import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
-import AdminMoviesPage from '../pages/admin/AdminMoviesPage';
-import AdminAddMoviePage from '../pages/admin/AdminAddMoviePage';
-import AdminEditMoviePage from '../pages/admin/AdminEditMoviePage';
-import AdminTrailersPage from '../pages/admin/AdminTrailersPage';
-import AdminTaxonomyPage from '../pages/admin/AdminTaxonomyPage';
-import AdminCinemasPage from '../pages/admin/AdminCinemasPage';
-import AdminShowtimesPage from '../pages/admin/AdminShowtimesPage';
-import AdminBookingsPage from '../pages/admin/AdminBookingsPage';
-import AdminCustomersPage from '../pages/admin/AdminCustomersPage';
-import AdminSettingsPage from '../pages/admin/AdminSettingsPage';
+const MoviesPage = lazy(() => import('../pages/customer/MoviesPage'));
+const ClipsPage = lazy(() => import('../pages/customer/ClipsPage'));
+const SearchPage = lazy(() => import('../pages/customer/SearchPage'));
+const MyNetflixPage = lazy(() => import('../pages/customer/MyNetflixPage'));
+const MovieDetailsPage = lazy(() => import('../pages/customer/MovieDetailsPage'));
+const SeatSelectionPage = lazy(() => import('../pages/customer/SeatSelectionPage'));
+const CheckoutPage = lazy(() => import('../pages/customer/CheckoutPage'));
+const BookingConfirmationPage = lazy(() => import('../pages/customer/BookingConfirmationPage'));
+const AuthPage = lazy(() => import('../pages/customer/AuthPage'));
+const MyBookingsPage = lazy(() => import('../pages/customer/MyBookingsPage'));
+const ProfileSelectionPage = lazy(() => import('../pages/customer/ProfileSelectionPage'));
+const ManageProfilePage = lazy(() => import('../pages/customer/ManageProfilePage'));
+const AccountPage = lazy(() => import('../pages/customer/AccountPage'));
+const AppSettingsPage = lazy(() => import('../pages/customer/AppSettingsPage'));
+const HelpCenterPage = lazy(() => import('../pages/customer/HelpCenterPage'));
 
-import NotFoundPage from '../pages/NotFoundPage';
+// Admin pages (code-split so mobile viewers NEVER download admin JS)
+const AdminDashboardPage = lazy(() => import('../pages/admin/AdminDashboardPage'));
+const AdminMoviesPage = lazy(() => import('../pages/admin/AdminMoviesPage'));
+const AdminAddMoviePage = lazy(() => import('../pages/admin/AdminAddMoviePage'));
+const AdminEditMoviePage = lazy(() => import('../pages/admin/AdminEditMoviePage'));
+const AdminTrailersPage = lazy(() => import('../pages/admin/AdminTrailersPage'));
+const AdminTaxonomyPage = lazy(() => import('../pages/admin/AdminTaxonomyPage'));
+const AdminCinemasPage = lazy(() => import('../pages/admin/AdminCinemasPage'));
+const AdminShowtimesPage = lazy(() => import('../pages/admin/AdminShowtimesPage'));
+const AdminBookingsPage = lazy(() => import('../pages/admin/AdminBookingsPage'));
+const AdminCustomersPage = lazy(() => import('../pages/admin/AdminCustomersPage'));
+const AdminSettingsPage = lazy(() => import('../pages/admin/AdminSettingsPage'));
+
+const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[60vh] w-full items-center justify-center bg-[#141414]">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/15 border-t-[#E50914]" />
+    </div>
+  );
+}
 
 export default function AppRoutes() {
   return (
-    <Routes>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
       <Route path={ROUTES.PROFILES} element={<ProfileSelectionPage />} />
       <Route path={ROUTES.PROFILE_MANAGE} element={<ManageProfilePage />} />
       <Route path={ROUTES.ACCOUNT} element={<AccountPage />} />
@@ -91,5 +102,6 @@ export default function AppRoutes() {
         <Route path="/admin/*" element={<Navigate to={ROUTES.ADMIN_DASHBOARD} replace />} />
       </Route>
     </Routes>
+    </Suspense>
   );
 }

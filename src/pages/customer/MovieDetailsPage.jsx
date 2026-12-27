@@ -29,12 +29,14 @@ import {
   TrailerPlayerModal,
 } from '../../components/customer';
 import { useEngagement } from '../../context/EngagementContext';
+import { useIsDesktop } from '../../hooks/useIsDesktop';
 import { fetchRelatedTitles, fetchTitleBySlug } from '../../services';
 import { ROUTES } from '../../routes/routePaths';
 import { EMBED_STATUS_META, cn, formatDate, formatTrailerType } from '../../utils/formatters';
 
 export default function MovieDetailsPage() {
   const { slug } = useParams();
+  const isDesktop = useIsDesktop();
   const trailerSectionRef = useRef(null);
   const { isInWatchlist, isLiked, toggleWatchlist, toggleLike, recordTrailerView } =
     useEngagement();
@@ -150,13 +152,19 @@ export default function MovieDetailsPage() {
     setModalPlayer({ movie: title, trailer });
   };
 
-  return (
-    <div className="flex w-full min-w-0 flex-col bg-[#141414] pb-6 md:pb-20 overflow-x-clip">
-      {/* Dedicated Mobile Title Details (<768px) */}
-      <MobileDetailsView title={title} related={related} />
+  // Unmount mobile vs desktop trees strictly so hidden <TrailerPlayer autoplay=1> NEVER plays double audio!
+  if (!isDesktop) {
+    return (
+      <div className="flex w-full min-w-0 flex-col bg-[#141414] pb-6 overflow-x-clip">
+        <MobileDetailsView title={title} related={related} />
+      </div>
+    );
+  }
 
-      {/* Desktop Title Details (>=768px) — Untouched */}
-      <div className="hidden md:flex md:w-full md:min-w-0 md:flex-col">
+  return (
+    <div className="flex w-full min-w-0 flex-col bg-[#141414] pb-20 overflow-x-clip">
+      {/* Desktop Title Details (>=768px) */}
+      <div className="flex w-full min-w-0 flex-col">
       {/* Rounded Inset Detail Billboard Hero */}
       <section className="relative px-[3.5%] pb-8 pt-4">
         <div className="relative min-h-[380px] overflow-hidden rounded-[20px] border border-white/[0.08] bg-[#161618] shadow-[0_28px_72px_rgba(0,0,0,0.68)] sm:min-h-[460px]">
@@ -316,7 +324,13 @@ export default function MovieDetailsPage() {
           {trailers.length > 0 ? (
             <div className="space-y-6">
               <div className="max-w-4xl">
-                <TrailerPlayer trailer={activeTrailer} titleName={title.title} />
+                {!modalPlayer.movie ? (
+                  <TrailerPlayer trailer={activeTrailer} titleName={title.title} />
+                ) : (
+                  <div className="flex aspect-video w-full items-center justify-center rounded-md border border-outline bg-black text-sm text-[#a1a1aa]">
+                    Playing in fullscreen cinema player...
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:max-w-4xl">

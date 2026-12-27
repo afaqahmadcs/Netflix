@@ -15,6 +15,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { claimActivePreview, releaseActivePreview } from '../../hooks/usePreviewSound';
 import {
   buildYouTubeFullscreenEmbedUrl,
   buildYouTubeWatchUrl,
@@ -82,6 +83,12 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying, speedOpen, reportOpen]);
+
+  // Guarantee NO background hero/card/modal preview plays double audio behind fullscreen player
+  useEffect(() => {
+    claimActivePreview('fullscreen-player');
+    return () => releaseActivePreview('fullscreen-player');
+  }, []);
 
   // Auto-enter fullscreen AND lock to horizontal landscape on mobile immediately when Play opens
   useEffect(() => {

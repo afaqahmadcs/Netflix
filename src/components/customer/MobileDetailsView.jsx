@@ -13,7 +13,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useEngagement } from '../../context/EngagementContext';
-import { usePreviewSound } from '../../hooks/usePreviewSound';
+import { useActivePreview, usePreviewSound } from '../../hooks/usePreviewSound';
 import { buildMovieDetailsPath } from '../../routes/routePaths';
 import { cn, formatTrailerType } from '../../utils/formatters';
 import {
@@ -36,6 +36,7 @@ export default function MobileDetailsView({ title, related = [] }) {
   const { isInWatchlist, isLiked, toggleWatchlist, toggleLike, showToast, recordTrailerView } =
     useEngagement();
   const { isMuted, toggleMute } = usePreviewSound();
+  const { activePreviewId, claimActivePreview, releaseActivePreview } = useActivePreview();
 
   const [activeTab, setActiveTab] = useState(
     title?.castProfiles?.length ? 'cast' : 'trailers'
@@ -54,6 +55,8 @@ export default function MobileDetailsView({ title, related = [] }) {
     initialMutedRef.current = isMuted;
     setActiveTrailerId(title?.primaryTrailer?.id || title?.trailers?.[0]?.id || null);
     setActiveTab(title?.castProfiles?.length ? 'cast' : 'trailers');
+    claimActivePreview('mobile-details');
+    return () => releaseActivePreview('mobile-details');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title?.id]);
 
@@ -73,7 +76,7 @@ export default function MobileDetailsView({ title, related = [] }) {
   const saved = isInWatchlist(title.id);
   const liked = isLiked(title.id);
   const previewUrl =
-    !showFullPlayer && hasTrailer
+    !showFullPlayer && hasTrailer && activePreviewId === 'mobile-details'
       ? buildYouTubePreviewEmbedUrl(videoId, { muted: initialMutedRef.current })
       : null;
 
@@ -86,6 +89,7 @@ export default function MobileDetailsView({ title, related = [] }) {
 
   const handlePlay = (trailer = activeTrailer) => {
     if (!trailer) return;
+    releaseActivePreview('mobile-details');
     setActiveTrailerId(trailer.id);
     setShowFullPlayer(true);
     recordTrailerView(title.id, trailer.id);
@@ -407,7 +411,10 @@ export default function MobileDetailsView({ title, related = [] }) {
         <FullscreenTrailerPlayer
           trailer={activeTrailer}
           titleName={title.title}
-          onClose={() => setShowFullPlayer(false)}
+          onClose={() => {
+            setShowFullPlayer(false);
+            claimActivePreview('mobile-details');
+          }}
         />
       )}
     </div>

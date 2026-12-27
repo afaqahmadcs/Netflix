@@ -77,6 +77,8 @@ export default function MobileHomeView({
               <img
                 src={heroArt}
                 alt={heroMovie.title}
+                decoding="async"
+                fetchPriority="high"
                 className="h-full w-full object-cover object-top"
               />
             )}
@@ -144,7 +146,11 @@ export default function MobileHomeView({
       {/* 3-Column + Peeking Vertical 2:3 Poster Rows (matches 1000659968.jpg) */}
       <div className="flex flex-col gap-6">
         {rows.map((row) => (
-          <section key={row.id} className="space-y-2.5">
+          <section
+            key={row.id}
+            style={{ contentVisibility: 'auto', containIntrinsicSize: '0 220px' }}
+            className="space-y-2.5"
+          >
             <h2 className="px-3.5 text-[18px] font-bold tracking-tight text-white">
               {row.title}
             </h2>
@@ -165,6 +171,7 @@ export default function MobileHomeView({
                         src={art}
                         alt={movie.title}
                         loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-cover object-top"
                       />
                     ) : (
