@@ -215,15 +215,8 @@ export default function HeroBanner({
           <div className="hero-vignette-bottom pointer-events-none absolute inset-0" aria-hidden="true" />
         </div>
 
-        {/* Top Bar inside Billboard: Left Monogram + Right Mute/Unmute Toggle (matches Image 2!) */}
-        <div className="relative z-20 flex items-center justify-between px-6 pt-5 sm:px-10 sm:pt-7">
-          <img
-            src="/assets/branding/netflix-mark.png"
-            alt=""
-            aria-hidden="true"
-            className="h-5 w-5 opacity-95 drop-shadow-[0_2px_10px_rgba(229,9,20,0.5)] sm:h-6 sm:w-6"
-          />
-
+        {/* Top Bar inside Billboard: Right Mute/Unmute Toggle */}
+        <div className="relative z-20 flex items-center justify-end px-6 pt-5 sm:px-10 sm:pt-7">
           {canPreview && (
             <button
               type="button"
