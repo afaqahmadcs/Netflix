@@ -17,6 +17,9 @@ export const ROUTES = {
   AUTH: '/auth',
   LOGIN: '/login',
   REGISTER: '/register',
+  PROFILES: '/profiles',
+  ACCOUNT: '/account',
+  HELP: '/help',
   MY_BOOKINGS: '/my-bookings',
 
   // Admin routes (6 core modules + 2 movie form routes + settings placeholder)

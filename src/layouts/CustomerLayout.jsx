@@ -4,22 +4,33 @@ import {
   Bell,
   ChevronDown,
   Compass,
+  ExternalLink,
   Film,
   Globe,
-  Heart,
+  HelpCircle,
+  Lock,
   LogOut,
   Menu,
+  Pencil,
   Search,
   ShieldCheck,
+  Smile,
   User,
   X,
 } from 'lucide-react';
 import { Logo } from '../components/common';
 import { MobileBottomNav } from '../components/customer';
+import ProfileAvatar from '../components/customer/ProfileAvatar';
 import { useEngagement } from '../context/EngagementContext';
 import { supabase } from '../lib/supabaseClient';
 import { ROUTES } from '../routes/routePaths';
 import { cn } from '../utils/formatters';
+import {
+  clearSelectedProfile,
+  getActiveProfileObject,
+  getProfiles,
+  setSelectedProfile,
+} from '../utils/profileSelection';
 
 const PRIMARY_NAV = [
   { label: 'Home', to: ROUTES.HOME },
@@ -69,7 +80,18 @@ export default function CustomerLayout() {
   const rightZoneRef = useRef(null);
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const { user, isAuthenticated, showToast } = useEngagement();
+  const { user, isAuthenticated, isAdmin, adminChecked, showToast } = useEngagement();
+  const [profiles, setProfiles] = useState(() => getProfiles());
+  const [activeProfile, setActiveProfile] = useState(() => getActiveProfileObject());
+
+  useEffect(() => {
+    const syncProfiles = () => {
+      setProfiles(getProfiles());
+      setActiveProfile(getActiveProfileObject());
+    };
+    window.addEventListener('netflix:profiles-updated', syncProfiles);
+    return () => window.removeEventListener('netflix:profiles-updated', syncProfiles);
+  }, []);
 
   const isNavActive = (to) => {
     if (to === ROUTES.HOME) return pathname === ROUTES.HOME;
@@ -120,6 +142,7 @@ export default function CustomerLayout() {
   const handleSignOut = async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
+    clearSelectedProfile();
     setProfileOpen(false);
     showToast('Signed out of Netflix.');
   };
@@ -307,10 +330,10 @@ export default function CustomerLayout() {
                 }}
                 className="group flex items-center gap-1.5 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
-                <img
-                  src="/assets/avatars/zainab-raza.jpg"
-                  alt="Account profile"
-                  className="h-8 w-8 rounded-[6px] object-cover ring-1 ring-white/20 transition-all group-hover:ring-white/60"
+                <ProfileAvatar
+                  presetId={activeProfile.avatarPreset}
+                  name={activeProfile.name}
+                  className="h-8 w-8 rounded-[6px] ring-1 ring-white/20 transition-all group-hover:ring-white/60"
                 />
                 <ChevronDown
                   size={14}
@@ -322,55 +345,127 @@ export default function CustomerLayout() {
               </button>
 
               {profileOpen && (
-                <div className="absolute right-0 top-12 z-50 w-56 rounded-xl border border-white/10 bg-[#1b1b1d]/95 p-1.5 shadow-[0_20px_48px_rgba(0,0,0,0.88)] backdrop-blur-xl">
-                  <div className="border-b border-white/10 px-3 py-2.5">
-                    <p className="truncate text-[13px] font-semibold text-white">
-                      {isAuthenticated ? user?.email || 'Member' : 'Guest Viewer'}
-                    </p>
-                    <p className="text-[11px] text-[#a1a1aa]">
-                      {isAuthenticated ? 'Signed in with Supabase' : 'Sign in to sync your list'}
-                    </p>
+                <div className="absolute right-0 top-12 z-50 w-60 rounded-xl border border-white/10 bg-[#1b1b1d]/95 p-1.5 shadow-[0_20px_48px_rgba(0,0,0,0.88)] backdrop-blur-xl">
+                  {/* Profile switcher rows (matches reference profile menu) */}
+                  {isAuthenticated && (
+                    <div className="space-y-0.5 pb-1">
+                      {profiles
+                        .filter((p) => p.id !== activeProfile.id)
+                        .map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              if (p.locked && p.pin) {
+                                clearSelectedProfile();
+                                setProfileOpen(false);
+                                navigate(ROUTES.PROFILES);
+                                return;
+                              }
+                              setSelectedProfile(p.id);
+                              setActiveProfile(p);
+                              setProfileOpen(false);
+                              showToast(`Switched to ${p.name}`);
+                            }}
+                            className="flex w-full items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] font-medium text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
+                          >
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              <ProfileAvatar
+                                presetId={p.avatarPreset}
+                                name={p.name}
+                                className="h-7 w-7 rounded-[5px] text-[12px]"
+                              />
+                              <span className="truncate">{p.name}</span>
+                            </span>
+                            {p.locked && <Lock size={13} className="shrink-0 text-[#a1a1aa]" />}
+                          </button>
+                        ))}
+                    </div>
+                  )}
+
+                  <div className={cn('space-y-0.5 py-1', isAuthenticated && 'border-t border-white/10')}>
+                    {isAuthenticated && (
+                      <>
+                        <Link
+                          to={`${ROUTES.ACCOUNT}?tab=profiles`}
+                          onClick={() => setProfileOpen(false)}
+                          className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
+                        >
+                          <Pencil size={15} className="text-[#d4d4d8]" />
+                          Manage Profiles
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearSelectedProfile();
+                            setProfileOpen(false);
+                            navigate(ROUTES.PROFILES);
+                          }}
+                          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13.5px] font-medium text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
+                        >
+                          <ExternalLink size={15} className="text-[#d4d4d8]" />
+                          Exit Profile
+                        </button>
+                        <Link
+                          to={`${ROUTES.ACCOUNT}?tab=profiles&panel=transfer`}
+                          onClick={() => setProfileOpen(false)}
+                          className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
+                        >
+                          <Smile size={15} className="text-[#d4d4d8]" />
+                          Transfer Profile
+                        </Link>
+                        <Link
+                          to={ROUTES.ACCOUNT}
+                          onClick={() => setProfileOpen(false)}
+                          className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
+                        >
+                          <User size={15} className="text-[#d4d4d8]" />
+                          Account
+                        </Link>
+                      </>
+                    )}
+                    <Link
+                      to={ROUTES.HELP}
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
+                    >
+                      <HelpCircle size={15} className="text-[#d4d4d8]" />
+                      Help Center
+                    </Link>
                   </div>
 
-                  <div className="py-1">
-                    <Link
-                      to={ROUTES.MY_NETFLIX}
-                      onClick={() => setProfileOpen(false)}
-                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
-                    >
-                      <Heart size={14} />
-                      My Netflix
-                    </Link>
+                  {adminChecked && isAdmin && (
+                    <div className="border-t border-white/10 py-1">
+                      <Link
+                        to={ROUTES.ADMIN_DASHBOARD}
+                        onClick={() => setProfileOpen(false)}
+                        className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
+                      >
+                        <ShieldCheck size={15} className="text-primary" />
+                        Admin Console
+                      </Link>
+                    </div>
+                  )}
+
+                  <div className="border-t border-white/10 pt-1">
                     {!isAuthenticated ? (
                       <Link
                         to={ROUTES.AUTH}
                         onClick={() => setProfileOpen(false)}
-                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
+                        className="flex items-center justify-center rounded-lg px-3 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-white/10"
                       >
-                        <User size={14} />
                         Sign In / Register
                       </Link>
                     ) : (
                       <button
                         type="button"
                         onClick={handleSignOut}
-                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
+                        className="flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
                       >
                         <LogOut size={14} />
-                        Sign Out
+                        Sign out of Netflix
                       </button>
                     )}
-                  </div>
-
-                  <div className="border-t border-white/10 pt-1">
-                    <Link
-                      to={ROUTES.ADMIN_DASHBOARD}
-                      onClick={() => setProfileOpen(false)}
-                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] text-[#a1a1aa] transition-colors hover:bg-white/10 hover:text-white"
-                    >
-                      <ShieldCheck size={14} className="text-primary" />
-                      Admin Console
-                    </Link>
                   </div>
                 </div>
               )}
@@ -465,9 +560,6 @@ export default function CustomerLayout() {
               </Link>
               <Link to={ROUTES.AUTH} className="hover:underline hover:text-[#b3b3b3]">
                 Sign In / Register
-              </Link>
-              <Link to={ROUTES.ADMIN_DASHBOARD} className="hover:underline hover:text-[#b3b3b3]">
-                Admin Console
               </Link>
             </div>
             <div className="flex flex-col gap-2.5">
