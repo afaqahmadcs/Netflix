@@ -12,10 +12,11 @@ import {
 import { useEngagement } from '../../context/EngagementContext';
 import { useIsDesktop } from '../../hooks/useIsDesktop';
 import { buildHomepageSections, fetchPublishedCatalog, shuffleArray } from '../../services';
+import { buildPersonalizedRows } from '../../utils/recommendations';
 import { ROUTES } from '../../routes/routePaths';
 
 export default function HomePage() {
-  const { recordTrailerView } = useEngagement();
+  const { recordTrailerView, watchedMovieIds, likedIds, watchlistIds } = useEngagement();
   const isDesktop = useIsDesktop();
   const [titles, setTitles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -43,10 +44,24 @@ export default function HomePage() {
   // Shuffled fresh on every page entry / refresh
   const sections = useMemo(() => buildHomepageSections(titles, { shuffle: true }), [titles]);
 
-  // Shuffle BOTH category row order AND items inside every row fresh on each page load / refresh
+  // Real personalized rows based on user's actual watch history, likes & My List
+  const personalized = useMemo(
+    () =>
+      buildPersonalizedRows(titles, {
+        watchedMovieIds,
+        likedIds: [...likedIds],
+        watchlistIds: [...watchlistIds],
+      }),
+    [titles, watchedMovieIds, likedIds, watchlistIds]
+  );
+
+  // Shuffle discovery rows fresh on each load while pinning personalized recommendations on TOP
   const rows = useMemo(() => {
+    const hasPersonalizedTop = personalized.rows.some((r) => r.id === 'personalized-top-picks');
     const baseRows = [
-      { id: 'todays-picks', title: "Today's Top Picks for You", actionLabel: 'Explore All', actionTo: ROUTES.MOVIES, movies: sections.todaysPicks },
+      ...(hasPersonalizedTop
+        ? []
+        : [{ id: 'todays-picks', title: "Today's Top Picks for You", actionLabel: 'Explore All', actionTo: ROUTES.MOVIES, movies: sections.todaysPicks }]),
       { id: 'critically-acclaimed-shows', title: 'Critically Acclaimed TV Shows', actionLabel: 'Explore Shows', actionTo: `${ROUTES.MOVIES}?type=web_series`, movies: sections.criticallyAcclaimedShows },
       { id: 'new-releases', title: 'New Releases', actionLabel: 'Explore New', actionTo: ROUTES.MOVIES, movies: sections.newReleases },
       { id: 'top-rated', title: 'Top Rated', actionLabel: 'Explore All', actionTo: ROUTES.MOVIES, movies: sections.topRated },
@@ -78,8 +93,8 @@ export default function HomePage() {
       .filter((row) => row.movies.length > 0)
       .map((row) => ({ ...row, movies: shuffleArray(row.movies) }));
 
-    return shuffleArray(baseRows);
-  }, [sections]);
+    return [...personalized.rows, ...shuffleArray(baseRows)];
+  }, [sections, personalized.rows]);
 
   const handlePlayTrailer = (movie, trailer = null) => {
     if (!movie) return;

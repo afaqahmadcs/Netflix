@@ -27,6 +27,7 @@ export function EngagementProvider({ children }) {
   const [adminChecked, setAdminChecked] = useState(false);
   const [watchlistIds, setWatchlistIds] = useState(() => new Set());
   const [likedIds, setLikedIds] = useState(() => new Set());
+  const [watchedMovieIds, setWatchedMovieIds] = useState([]);
   const [toast, setToast] = useState(null);
 
   const authSeqRef = useRef(0);
@@ -45,6 +46,7 @@ export function EngagementProvider({ children }) {
     if (!userId) {
       setWatchlistIds(new Set());
       setLikedIds(new Set());
+      setWatchedMovieIds([]);
       return;
     }
     try {
@@ -52,6 +54,16 @@ export function EngagementProvider({ children }) {
       if (authSeqRef.current !== seq) return;
       setWatchlistIds(new Set(data.watchlistIds));
       setLikedIds(new Set(data.likedIds));
+      // Deduplicate movie_ids preserving most-recent watched order for recommendations
+      const uniqueWatched = [];
+      const seen = new Set();
+      for (const row of data.historyRows || []) {
+        if (row.movie_id && !seen.has(row.movie_id)) {
+          seen.add(row.movie_id);
+          uniqueWatched.push(row.movie_id);
+        }
+      }
+      setWatchedMovieIds(uniqueWatched);
     } catch {
       // Keep UI functional even if engagement tables fail to load
     }
@@ -128,6 +140,7 @@ export function EngagementProvider({ children }) {
     setAdminChecked(true);
     setWatchlistIds(new Set());
     setLikedIds(new Set());
+    setWatchedMovieIds([]);
     showToast('Signed out successfully.');
     return { error: null };
   }, [showToast]);
@@ -217,6 +230,8 @@ export function EngagementProvider({ children }) {
   const recordTrailerView = useCallback(
     async (movieId, trailerId) => {
       if (!user || !movieId || !trailerId) return;
+      // Immediately bubble this movie to front so personalized Home feed updates live
+      setWatchedMovieIds((prev) => [movieId, ...prev.filter((id) => id !== movieId)].slice(0, 30));
       try {
         await recordTrailerHistoryView(user.id, movieId, trailerId);
       } catch {
@@ -237,6 +252,7 @@ export function EngagementProvider({ children }) {
     signOut,
     watchlistIds,
     likedIds,
+    watchedMovieIds,
     isInWatchlist: (id) => watchlistIds.has(id),
     isLiked: (id) => likedIds.has(id),
     toggleWatchlist,
