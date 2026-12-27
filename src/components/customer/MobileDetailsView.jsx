@@ -112,7 +112,7 @@ export default function MobileDetailsView({ title, related = [] }) {
   ];
 
   return (
-    <div className="flex w-full flex-col bg-[#000000] pb-6 text-white md:hidden">
+    <div className="flex w-full flex-col bg-[#000000] pb-28 text-white md:hidden">
       {/* Pure Mobile Back Bar (matches Image 3 — zero global hamburger navbar!) */}
       <div className="sticky top-0 z-30 flex h-12 items-center justify-between bg-gradient-to-b from-black/95 to-black/70 px-3">
         <button
@@ -134,8 +134,8 @@ export default function MobileDetailsView({ title, related = [] }) {
         )}
       </div>
 
-      {/* Full-Width 16:9 Media Stage (fixed full-width iframe — ZERO right-side gap!) */}
-      <div className="relative aspect-video w-full overflow-hidden bg-black">
+      {/* Full-Width 16:9 Media Stage (locked 100%×100% — never shrinks to 300×150) */}
+      <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-black">
         <div className="absolute inset-0 h-full w-full">
           <TitleArtwork
             movie={title}
@@ -151,13 +151,29 @@ export default function MobileDetailsView({ title, related = [] }) {
             ref={iframeRef}
             key={previewUrl}
             src={previewUrl}
+            width="100%"
+            height="100%"
             tabIndex={-1}
             title={`${title.title} preview`}
             allow="autoplay; encrypted-media; picture-in-picture"
             referrerPolicy="strict-origin-when-cross-origin"
             onLoad={() => setIframeLoaded(true)}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              width: '100%',
+              height: '100%',
+              minWidth: '100%',
+              minHeight: '100%',
+              maxWidth: 'none',
+              maxHeight: 'none',
+              border: 0,
+            }}
             className={cn(
-              'pointer-events-none absolute inset-0 h-full w-full border-0 transition-opacity duration-300',
+              'pointer-events-none transition-opacity duration-300',
               iframeLoaded ? 'opacity-100' : 'opacity-0'
             )}
           />

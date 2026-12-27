@@ -265,11 +265,21 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
             ref={iframeRef}
             key={videoId}
             src={embedUrl}
+            width="100%"
+            height="100%"
             title={trailer?.title || `${titleName} trailer`}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             referrerPolicy="strict-origin-when-cross-origin"
             onLoad={handleIframeLoad}
-            className="pointer-events-none h-full w-full border-0"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              border: 0,
+            }}
+            className="pointer-events-none"
           />
           {/* Clean click shield so tapping toggles Play/Pause via our bar without popping YouTube's pause shelf */}
           <button
