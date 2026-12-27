@@ -259,13 +259,13 @@ export default function ProfileSelectionPage() {
           </p>
         )}
 
-        <div className="mx-auto mt-10 grid max-w-5xl grid-cols-3 justify-items-center gap-4 sm:flex sm:flex-wrap sm:items-start sm:justify-center sm:gap-8">
+        <div className="mx-auto mt-10 flex w-full max-w-[360px] flex-wrap items-start justify-center gap-x-5 gap-y-6 sm:max-w-5xl sm:gap-8">
           {profiles.map((profile) => (
             <button
               key={profile.id}
               type="button"
               onClick={() => handleCardClick(profile)}
-              className="group flex w-28 flex-col items-center gap-3.5 outline-none sm:w-[136px]"
+              className="group flex w-[100px] shrink-0 flex-col items-center gap-3 outline-none sm:w-[136px]"
             >
               <div className="relative aspect-square w-full overflow-hidden rounded-[12px] shadow-[0_14px_34px_rgba(0,0,0,0.65)] transition-transform duration-200 group-hover:scale-[1.04] group-focus-visible:ring-4 group-focus-visible:ring-white">
                 <ProfileAvatar
@@ -303,7 +303,7 @@ export default function ProfileSelectionPage() {
               key="add-profile"
               type="button"
               onClick={openCreateModal}
-              className="group flex w-28 flex-col items-center gap-3.5 outline-none sm:w-[136px]"
+              className="group flex w-[100px] shrink-0 flex-col items-center gap-3 outline-none sm:w-[136px]"
             >
               <span className="flex aspect-square w-full items-center justify-center rounded-[12px] border-2 border-dashed border-white/30 bg-white/[0.04] text-white/70 transition-all duration-200 group-hover:scale-[1.04] group-hover:border-white group-hover:bg-white/10 group-hover:text-white">
                 <Plus size={44} strokeWidth={1.8} />
