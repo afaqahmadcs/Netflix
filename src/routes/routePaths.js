@@ -1,12 +1,15 @@
 /**
- * Centralized route path constants for CineVerse.
+ * Centralized route path constants for Netflix.
  * Covers all 8 customer pages, 6 core admin modules,
  * movie add/edit sub-routes, and the Coming Soon admin settings route.
  */
 export const ROUTES = {
-  // Customer routes (8 pages)
+  // Customer routes
   HOME: '/',
   MOVIES: '/movies',
+  CLIPS: '/clips',
+  SEARCH: '/search',
+  MY_NETFLIX: '/my-netflix',
   MOVIE_DETAILS: '/movies/:slug',
   SEAT_SELECTION: '/movies/:slug/seats',
   CHECKOUT: '/checkout',

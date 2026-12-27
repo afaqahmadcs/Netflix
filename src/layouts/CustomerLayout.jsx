@@ -3,65 +3,105 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   Bell,
   ChevronDown,
+  Compass,
+  Film,
+  Globe,
+  Heart,
+  LogOut,
   Menu,
   Search,
   ShieldCheck,
-  Ticket,
   User,
   X,
 } from 'lucide-react';
 import { Logo } from '../components/common';
+import { MobileBottomNav } from '../components/customer';
+import { useEngagement } from '../context/EngagementContext';
+import { supabase } from '../lib/supabaseClient';
 import { ROUTES } from '../routes/routePaths';
 import { cn } from '../utils/formatters';
 
-const NAV_ITEMS = [
-  { label: 'Home', to: ROUTES.HOME, end: true },
-  { label: 'Movies', to: ROUTES.MOVIES },
-  { label: 'Now Showing', to: '/#now-showing', hash: true },
-  { label: 'Coming Soon', to: '/#upcoming-movies', hash: true },
-  { label: 'My Bookings', to: ROUTES.MY_BOOKINGS },
+const PRIMARY_NAV = [
+  { label: 'Home', to: ROUTES.HOME },
+  { label: 'Movies', to: `${ROUTES.MOVIES}?type=movie` },
+  { label: 'Shows', to: `${ROUTES.MOVIES}?type=web_series` },
+  { label: 'Anime', to: `${ROUTES.MOVIES}?type=anime` },
+  { label: 'My Netflix', to: ROUTES.MY_NETFLIX },
+];
+
+const MORE_ITEMS = [
+  { label: 'Documentaries', to: `${ROUTES.MOVIES}?type=documentary`, icon: Film },
+  { label: 'International', to: `${ROUTES.MOVIES}?international=1`, icon: Globe },
+  { label: 'Explore All Titles', to: ROUTES.MOVIES, icon: Compass },
 ];
 
 const ALERTS = [
   {
-    title: 'Eclipse Protocol — IMAX Open',
-    detail: 'Prime evening seats now available across Lahore cinemas.',
-    to: '/movies/eclipse-protocol',
+    title: 'Discovery Catalog Live',
+    detail: 'Explore movies, web series, anime, documentaries & international titles.',
+    to: ROUTES.MOVIES,
   },
   {
-    title: 'Lahore Noir — Premiere Week',
-    detail: 'Gold Class & 2D showtimes live starting Rs 1,200.',
-    to: '/movies/lahore-noir',
+    title: 'YouTube Trailers Only',
+    detail: 'Watch official and submitted YouTube trailers directly inside Netflix.',
+    to: `${ROUTES.MOVIES}?type=movie`,
   },
 ];
 
 export default function CustomerLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const searchInputRef = useRef(null);
-  const dropdownZoneRef = useRef(null);
-  const { pathname } = useLocation();
-  const navigate = useNavigate();
-  const isHome = pathname === ROUTES.HOME;
+  const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 18);
+    const onScroll = () => setIsScrolled(window.scrollY > 36);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, [pathname]);
+  }, []);
+
+  const searchInputRef = useRef(null);
+  const moreRef = useRef(null);
+  const rightZoneRef = useRef(null);
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const { user, isAuthenticated, showToast } = useEngagement();
+
+  const isNavActive = (to) => {
+    if (to === ROUTES.HOME) return pathname === ROUTES.HOME;
+    if (to === ROUTES.MY_NETFLIX) return pathname === ROUTES.MY_NETFLIX;
+    if (to.includes('?')) {
+      const [targetPath, targetQuery] = to.split('?');
+      return pathname === targetPath && search === `?${targetQuery}`;
+    }
+    return pathname === to && !search;
+  };
+
+  const isMoreActive =
+    pathname === ROUTES.MOVIES &&
+    (search === '' || search.includes('documentary') || search.includes('international=1'));
 
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
   }, [searchOpen]);
 
   useEffect(() => {
+    setMoreOpen(false);
+    setNotifOpen(false);
+    setProfileOpen(false);
+    setMobileOpen(false);
+  }, [pathname, search]);
+
+  useEffect(() => {
     const closeMenus = (e) => {
-      if (dropdownZoneRef.current && !dropdownZoneRef.current.contains(e.target)) {
+      if (moreRef.current && !moreRef.current.contains(e.target)) {
+        setMoreOpen(false);
+      }
+      if (rightZoneRef.current && !rightZoneRef.current.contains(e.target)) {
         setNotifOpen(false);
         setProfileOpen(false);
       }
@@ -72,32 +112,38 @@ export default function CustomerLayout() {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    const trimmed = searchQuery.trim();
     setSearchOpen(false);
-    navigate(ROUTES.MOVIES);
+    navigate(trimmed ? `${ROUTES.MOVIES}?q=${encodeURIComponent(trimmed)}` : ROUTES.MOVIES);
   };
 
-  const useTransparentHeader = isHome && !scrolled && !mobileOpen;
+  const handleSignOut = async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setProfileOpen(false);
+    showToast('Signed out of Netflix.');
+  };
 
   return (
-    <div className="flex min-h-screen w-full max-w-[100vw] flex-col bg-surface text-on-surface overflow-x-clip">
-      {/* Netflix-style 68px Fixed Top Navbar */}
+    <div className="flex min-h-screen w-full max-w-[100vw] flex-col bg-[#141414] text-on-surface overflow-x-clip">
+      {/* Dynamic Header: transparent blended gradient at top -> solid #070B0C on scroll (matches reference screenshots) */}
       <header
         className={cn(
-          'z-50 w-full transition-colors duration-300',
-          isHome ? 'fixed inset-x-0 top-0' : 'sticky top-0',
-          useTransparentHeader
-            ? 'bg-gradient-to-b from-black/80 via-black/40 to-transparent'
-            : 'bg-surface border-b border-outline/40'
+          'sticky top-0 z-50 w-full transition-all duration-300 ease-out',
+          isScrolled
+            ? 'border-b border-white/[0.06] bg-[#070B0C]/95 shadow-[0_8px_30px_rgba(0,0,0,0.55)] backdrop-blur-md'
+            : 'border-b border-transparent bg-gradient-to-b from-[#070B0C]/85 via-[#070B0C]/35 to-transparent'
         )}
       >
-        <div className="flex h-[64px] w-full items-center justify-between gap-2 px-[4%] sm:h-[68px] sm:gap-4">
-          {/* Left Cluster: Logo + Primary Links */}
-          <div className="flex items-center gap-5 lg:gap-9">
+        <div className="flex h-[68px] w-full items-center justify-between gap-2 px-[3.5%] sm:h-[80px] sm:gap-4">
+          {/* Left Cluster: Logo + Pill Navigation */}
+          <div className="flex items-center gap-3 lg:gap-7">
             <button
               type="button"
               onClick={() => setMobileOpen((prev) => !prev)}
               aria-label="Toggle navigation"
-              className="rounded-sm p-1.5 text-white hover:bg-white/10 lg:hidden"
+              aria-expanded={mobileOpen}
+              className="rounded-full p-2 text-white hover:bg-white/10 lg:hidden"
             >
               {mobileOpen ? <X size={21} /> : <Menu size={21} />}
             </button>
@@ -105,61 +151,84 @@ export default function CustomerLayout() {
             <Logo to={ROUTES.HOME} size="md" variant="horizontal" className="hidden sm:inline-flex" />
             <Logo to={ROUTES.HOME} size="md" variant="compact" className="sm:hidden" />
 
-            <nav aria-label="Primary navigation" className="hidden items-center gap-5 lg:flex">
-              {NAV_ITEMS.map((item) =>
-                item.hash ? (
-                  <a
-                    key={item.label}
-                    href={item.to}
-                    className="text-[14px] font-medium text-[#e5e5e5] transition-colors duration-150 hover:text-[#b3b3b3] whitespace-nowrap"
-                  >
-                    {item.label}
-                  </a>
-                ) : (
+            <nav aria-label="Primary navigation" className="hidden items-center gap-1 lg:flex">
+              {PRIMARY_NAV.map((item) => {
+                const active = isNavActive(item.to);
+                return (
                   <NavLink
-                    key={item.to}
+                    key={item.label}
                     to={item.to}
-                    end={item.end}
-                    className={({ isActive }) =>
-                      cn(
-                        'text-[14px] transition-colors duration-150 whitespace-nowrap',
-                        isActive
-                          ? 'font-bold text-white'
-                          : 'font-medium text-[#e5e5e5] hover:text-[#b3b3b3]'
-                      )
-                    }
+                    className={cn(
+                      'rounded-full px-4 py-1.5 text-[14px] whitespace-nowrap transition-all duration-150',
+                      active
+                        ? 'bg-[#2c2c2f] font-semibold text-white'
+                        : 'font-medium text-[#d4d4d8] hover:text-white'
+                    )}
                   >
                     {item.label}
                   </NavLink>
-                )
-              )}
+                );
+              })}
+
+              {/* More ▾ Dropdown */}
+              <div ref={moreRef} className="relative">
+                <button
+                  type="button"
+                  aria-expanded={moreOpen}
+                  aria-haspopup="menu"
+                  onClick={() => setMoreOpen((prev) => !prev)}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full px-4 py-1.5 text-[14px] whitespace-nowrap transition-all duration-150',
+                    moreOpen || isMoreActive
+                      ? 'bg-[#2c2c2f] font-semibold text-white'
+                      : 'font-medium text-[#d4d4d8] hover:text-white'
+                  )}
+                >
+                  More
+                  <ChevronDown
+                    size={14}
+                    className={cn('transition-transform duration-150', moreOpen && 'rotate-180')}
+                  />
+                </button>
+
+                {moreOpen && (
+                  <div
+                    role="menu"
+                    className="absolute left-0 top-12 z-50 w-56 rounded-xl border border-white/10 bg-[#1b1b1d]/95 p-1.5 shadow-[0_20px_48px_rgba(0,0,0,0.88)] backdrop-blur-xl"
+                  >
+                    {MORE_ITEMS.map(({ label, to, icon: Icon }) => (
+                      <Link
+                        key={label}
+                        role="menuitem"
+                        to={to}
+                        onClick={() => setMoreOpen(false)}
+                        className="flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-[13.5px] font-medium text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
+                      >
+                        <Icon size={15} className="text-[#a1a1aa]" />
+                        {label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
             </nav>
           </div>
 
-          {/* Right Cluster: Separated Admin Link, Search, Cinema Alerts, Profile Avatar */}
-          <div ref={dropdownZoneRef} className="flex shrink-0 items-center gap-2 sm:gap-4">
-            {/* Visually Separated Admin Link */}
-            <Link
-              to={ROUTES.ADMIN_DASHBOARD}
-              className="hidden items-center gap-1.5 border-r border-white/20 pr-4 text-[13px] font-medium text-[#d4d4d8] transition-colors hover:text-white md:inline-flex"
-            >
-              <ShieldCheck size={15} className="text-primary" />
-              Admin
-            </Link>
-
+          {/* Right Cluster: Search, Alerts, Profile Avatar Dropdown (Admin inside) */}
+          <div ref={rightZoneRef} className="flex shrink-0 items-center gap-1.5 sm:gap-3.5">
             {/* Expandable Inline Search */}
             <form onSubmit={handleSearchSubmit} className="flex items-center">
               {searchOpen ? (
-                <div className="flex items-center border border-white/85 bg-surface/90 px-2 py-1 backdrop-blur-sm sm:px-2.5 sm:py-1.5">
-                  <Search size={15} className="mr-1.5 shrink-0 text-white sm:mr-2" />
+                <div className="flex items-center rounded-full border border-white/30 bg-[#1c1c1e] px-3 py-1.5 backdrop-blur-sm">
+                  <Search size={15} className="mr-2 shrink-0 text-[#e5e5e7]" />
                   <input
                     ref={searchInputRef}
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Titles, genres, cinemas"
-                    aria-label="Search movies"
-                    className="w-28 border-0 bg-transparent p-0 text-[12px] text-white placeholder:text-muted focus:ring-0 sm:w-52 sm:text-[13px]"
+                    placeholder="Titles, genres, industries"
+                    aria-label="Search titles"
+                    className="w-28 border-0 bg-transparent p-0 text-[12.5px] text-white placeholder:text-[#8e8e93] focus:ring-0 sm:w-48 sm:text-[13px]"
                   />
                   <button
                     type="button"
@@ -168,55 +237,57 @@ export default function CustomerLayout() {
                       setSearchQuery('');
                       setSearchOpen(false);
                     }}
-                    className="ml-1 text-muted hover:text-white"
+                    className="ml-1 text-[#a1a1aa] hover:text-white"
                   >
-                    <X size={15} />
+                    <X size={14} />
                   </button>
                 </div>
               ) : (
                 <button
                   type="button"
-                  aria-label="Search movies"
+                  aria-label="Search titles"
                   onClick={() => setSearchOpen(true)}
-                  className="rounded-full p-1.5 text-white transition-opacity hover:opacity-75"
+                  className="rounded-full p-2 text-white transition-colors hover:bg-white/10"
                 >
                   <Search size={19} strokeWidth={2.2} />
                 </button>
               )}
             </form>
 
-            {/* Cinema Alerts Bell */}
+            {/* Notifications Bell */}
             <div className="relative">
               <button
                 type="button"
-                aria-label="Cinema alerts"
+                aria-label="Discovery notifications"
                 aria-expanded={notifOpen}
                 onClick={() => {
                   setProfileOpen(false);
                   setNotifOpen((prev) => !prev);
                 }}
-                className="relative rounded-full p-1.5 text-white transition-opacity hover:opacity-75"
+                className="relative rounded-full p-2 text-white transition-colors hover:bg-white/10"
               >
                 <Bell size={19} strokeWidth={2.1} />
-                <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-primary" />
+                <span className="absolute right-1.5 top-1.5 flex h-2 w-2 rounded-full bg-primary ring-2 ring-[#0d0d0e]" />
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 top-11 z-50 w-72 border border-outline bg-surface-secondary/95 shadow-2xl backdrop-blur-md">
-                  <div className="flex items-center justify-between border-b border-outline px-4 py-2.5">
-                    <span className="text-[13px] font-semibold text-white">Cinema Alerts</span>
-                    <span className="text-[11px] font-semibold text-primary">2 New</span>
+                <div className="absolute right-0 top-12 z-50 w-72 rounded-xl border border-white/10 bg-[#1b1b1d]/95 shadow-[0_20px_48px_rgba(0,0,0,0.88)] backdrop-blur-xl overflow-hidden">
+                  <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+                    <span className="text-[13px] font-semibold text-white">Updates</span>
+                    <span className="rounded-full bg-primary/20 px-2 py-0.5 text-[10.5px] font-semibold text-primary">
+                      Discovery
+                    </span>
                   </div>
-                  <div className="divide-y divide-outline/70">
+                  <div className="divide-y divide-white/[0.06]">
                     {ALERTS.map((alert) => (
                       <Link
                         key={alert.title}
                         to={alert.to}
                         onClick={() => setNotifOpen(false)}
-                        className="block px-4 py-3 transition-colors hover:bg-surface-card"
+                        className="block px-4 py-3 transition-colors hover:bg-white/[0.07]"
                       >
                         <p className="text-[13px] font-semibold text-white">{alert.title}</p>
-                        <p className="mt-0.5 text-[12px] text-muted">{alert.detail}</p>
+                        <p className="mt-0.5 text-[12px] text-[#a1a1aa]">{alert.detail}</p>
                       </Link>
                     ))}
                   </div>
@@ -224,7 +295,7 @@ export default function CustomerLayout() {
               )}
             </div>
 
-            {/* Netflix-style Square Avatar Account Menu */}
+            {/* Profile Avatar Menu (Admin Console neatly tucked inside) */}
             <div className="relative">
               <button
                 type="button"
@@ -234,49 +305,68 @@ export default function CustomerLayout() {
                   setNotifOpen(false);
                   setProfileOpen((prev) => !prev);
                 }}
-                className="group flex items-center gap-1.5 focus:outline-none"
+                className="group flex items-center gap-1.5 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
                 <img
                   src="/assets/avatars/zainab-raza.jpg"
                   alt="Account profile"
-                  className="h-8 w-8 rounded-[4px] object-cover ring-1 ring-white/15 transition-all group-hover:ring-white/50"
+                  className="h-8 w-8 rounded-[6px] object-cover ring-1 ring-white/20 transition-all group-hover:ring-white/60"
                 />
                 <ChevronDown
-                  size={15}
+                  size={14}
                   className={cn(
-                    'hidden text-white transition-transform duration-200 sm:block',
+                    'hidden text-white/80 transition-transform duration-200 sm:block',
                     profileOpen && 'rotate-180'
                   )}
                 />
               </button>
 
               {profileOpen && (
-                <div className="absolute right-0 top-11 z-50 w-52 border border-outline bg-surface-secondary/95 py-2 shadow-2xl backdrop-blur-md">
-                  <div className="border-b border-outline px-4 pb-2.5 pt-1">
-                    <p className="text-[13px] font-semibold text-white">Guest Account</p>
-                    <p className="text-[11px] text-muted">Lahore • PKR (Rs)</p>
+                <div className="absolute right-0 top-12 z-50 w-56 rounded-xl border border-white/10 bg-[#1b1b1d]/95 p-1.5 shadow-[0_20px_48px_rgba(0,0,0,0.88)] backdrop-blur-xl">
+                  <div className="border-b border-white/10 px-3 py-2.5">
+                    <p className="truncate text-[13px] font-semibold text-white">
+                      {isAuthenticated ? user?.email || 'Member' : 'Guest Viewer'}
+                    </p>
+                    <p className="text-[11px] text-[#a1a1aa]">
+                      {isAuthenticated ? 'Signed in with Supabase' : 'Sign in to sync your list'}
+                    </p>
                   </div>
-                  <Link
-                    to={ROUTES.MY_BOOKINGS}
-                    onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-2.5 px-4 py-2 text-[13px] text-[#e5e5e5] transition-colors hover:bg-surface-card hover:text-white"
-                  >
-                    <Ticket size={14} />
-                    My Bookings
-                  </Link>
-                  <Link
-                    to={ROUTES.AUTH}
-                    onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-2.5 px-4 py-2 text-[13px] text-[#e5e5e5] transition-colors hover:bg-surface-card hover:text-white"
-                  >
-                    <User size={14} />
-                    Sign In / Register
-                  </Link>
-                  <div className="mt-1 border-t border-outline pt-1">
+
+                  <div className="py-1">
+                    <Link
+                      to={ROUTES.MY_NETFLIX}
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
+                    >
+                      <Heart size={14} />
+                      My Netflix
+                    </Link>
+                    {!isAuthenticated ? (
+                      <Link
+                        to={ROUTES.AUTH}
+                        onClick={() => setProfileOpen(false)}
+                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
+                      >
+                        <User size={14} />
+                        Sign In / Register
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleSignOut}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
+                      >
+                        <LogOut size={14} />
+                        Sign Out
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="border-t border-white/10 pt-1">
                     <Link
                       to={ROUTES.ADMIN_DASHBOARD}
                       onClick={() => setProfileOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2 text-[13px] text-muted transition-colors hover:bg-surface-card hover:text-white"
+                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] text-[#a1a1aa] transition-colors hover:bg-white/10 hover:text-white"
                     >
                       <ShieldCheck size={14} className="text-primary" />
                       Admin Console
@@ -292,92 +382,86 @@ export default function CustomerLayout() {
         {mobileOpen && (
           <nav
             aria-label="Mobile navigation"
-            className="border-t border-outline bg-surface/98 px-[4%] py-3 backdrop-blur-md lg:hidden"
+            className="border-t border-white/10 bg-[#111113] px-[4%] py-3 lg:hidden"
           >
             <div className="flex flex-col gap-1">
-              {NAV_ITEMS.map((item) =>
-                item.hash ? (
-                  <a
-                    key={item.label}
-                    href={item.to}
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-sm px-3 py-2 text-[14px] font-medium text-[#e5e5e5] hover:bg-surface-card hover:text-white"
-                  >
-                    {item.label}
-                  </a>
-                ) : (
+              {PRIMARY_NAV.map((item) => {
+                const active = isNavActive(item.to);
+                return (
                   <NavLink
-                    key={item.to}
+                    key={item.label}
                     to={item.to}
-                    end={item.end}
                     onClick={() => setMobileOpen(false)}
-                    className={({ isActive }) =>
-                      cn(
-                        'rounded-sm px-3 py-2 text-[14px] transition-colors',
-                        isActive
-                          ? 'bg-primary/15 font-bold text-white'
-                          : 'font-medium text-[#e5e5e5] hover:bg-surface-card hover:text-white'
-                      )
-                    }
+                    className={cn(
+                      'rounded-full px-4 py-2 text-[14px] transition-colors',
+                      active
+                        ? 'bg-[#2c2c2f] font-semibold text-white'
+                        : 'font-medium text-[#d4d4d8] hover:bg-white/10 hover:text-white'
+                    )}
                   >
                     {item.label}
                   </NavLink>
-                )
-              )}
-              <Link
-                to={ROUTES.ADMIN_DASHBOARD}
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2 rounded-sm px-3 py-2 text-[14px] font-medium text-muted hover:bg-surface-card hover:text-white"
-              >
-                <ShieldCheck size={16} className="text-primary" />
-                Admin Console
-              </Link>
+                );
+              })}
+
+              <div className="my-1 border-t border-white/10" />
+
+              {MORE_ITEMS.map(({ label, to }) => (
+                <Link
+                  key={label}
+                  to={to}
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-full px-4 py-2 text-[14px] font-medium text-[#a1a1aa] hover:bg-white/10 hover:text-white"
+                >
+                  {label}
+                </Link>
+              ))}
             </div>
           </nav>
         )}
       </header>
 
       {/* Main Content */}
-      <main className="min-w-0 w-full flex-1">
+      <main className="min-w-0 w-full flex-1 pb-24 md:pb-0">
         <Outlet />
       </main>
 
-      {/* Restrained Netflix-style Footer sitting seamlessly on #141414 */}
-      <footer id="footer" className="mt-auto bg-surface px-[4%] pb-10 pt-16 text-[#808080]">
-        <div className="mx-auto max-w-[980px]">
+      {/* Restrained Netflix-style Footer (zero booking links / zero PKR stamp) */}
+      <footer id="footer" className="mt-auto border-t border-white/[0.06] bg-[#141414] px-[4%] pb-28 pt-14 text-[#808080] md:pb-10">
+        <div className="mx-auto max-w-[1040px]">
           <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <Logo to={ROUTES.HOME} size="md" variant="footer" />
             <p className="text-[12px] text-[#808080]">
-              Cinema discovery &amp; online ticket booking · Lahore · Karachi · Islamabad
+              Entertainment discovery &amp; YouTube trailers · Movies · Series · Anime · Documentaries
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-[13px] sm:grid-cols-4">
             <div className="flex flex-col gap-2.5">
               <Link to={ROUTES.MOVIES} className="hover:underline hover:text-[#b3b3b3]">
-                Browse Movies
+                Explore Catalog
               </Link>
-              <a href="/#trending-now" className="hover:underline hover:text-[#b3b3b3]">
-                Trending &amp; Featured
-              </a>
-              <a href="/#popular-movies" className="hover:underline hover:text-[#b3b3b3]">
-                Popular Movies
-              </a>
-            </div>
-            <div className="flex flex-col gap-2.5">
-              <a href="/#now-showing" className="hover:underline hover:text-[#b3b3b3]">
-                Now Showing
-              </a>
-              <a href="/#upcoming-movies" className="hover:underline hover:text-[#b3b3b3]">
-                Upcoming Releases
-              </a>
-              <Link to={ROUTES.MY_BOOKINGS} className="hover:underline hover:text-[#b3b3b3]">
-                My Bookings
+              <Link to={`${ROUTES.MOVIES}?type=movie`} className="hover:underline hover:text-[#b3b3b3]">
+                Movies
+              </Link>
+              <Link to={`${ROUTES.MOVIES}?type=web_series`} className="hover:underline hover:text-[#b3b3b3]">
+                Shows &amp; Series
               </Link>
             </div>
             <div className="flex flex-col gap-2.5">
-              <Link to={ROUTES.CHECKOUT} className="hover:underline hover:text-[#b3b3b3]">
-                Checkout
+              <Link to={`${ROUTES.MOVIES}?type=anime`} className="hover:underline hover:text-[#b3b3b3]">
+                Anime
+              </Link>
+              <Link to={`${ROUTES.MOVIES}?type=documentary`} className="hover:underline hover:text-[#b3b3b3]">
+                Documentaries
+              </Link>
+              <Link to={`${ROUTES.MOVIES}?international=1`} className="hover:underline hover:text-[#b3b3b3]">
+                International
+              </Link>
+            </div>
+            <div className="flex flex-col gap-2.5">
+              <Link to={ROUTES.MY_NETFLIX} className="hover:underline hover:text-[#b3b3b3]">
+                My Netflix
               </Link>
               <Link to={ROUTES.AUTH} className="hover:underline hover:text-[#b3b3b3]">
                 Sign In / Register
@@ -387,22 +471,24 @@ export default function CustomerLayout() {
               </Link>
             </div>
             <div className="flex flex-col gap-2.5">
-              <span className="text-[#808080]">IMAX &amp; Dolby Atmos</span>
-              <span className="text-[#808080]">Gold Class &amp; 4DX</span>
-              <span className="text-[#808080]">Booking Policy</span>
+              <span className="text-[#808080]">YouTube Trailers Only</span>
+              <span className="text-[#808080]">No Full Streaming</span>
+              <span className="text-[#808080]">Academic Showcase</span>
             </div>
           </div>
 
-          <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
-            <span className="inline-block border border-[#808080] px-2.5 py-1 text-[12px] text-[#808080]">
-              Currency: PKR (Rs)
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+            <span className="inline-block rounded-full border border-white/15 px-3 py-1 text-[11px] text-[#a1a1aa]">
+              Netflix Discovery Platform
             </span>
-            <p className="text-[11px] text-[#808080]">
-              © 2026 CineVerse Entertainment Pvt. Ltd. All rights reserved.
+            <p className="text-[11px] text-[#6e6e73]">
+              © 2026 Netflix. All trademarks belong to their respective owners.
             </p>
           </div>
         </div>
       </footer>
+      {/* Mobile Floating Glass Pill Bottom Dock */}
+      <MobileBottomNav />
     </div>
   );
 }

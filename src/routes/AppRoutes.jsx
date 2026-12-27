@@ -5,6 +5,9 @@ import { ROUTES } from './routePaths';
 // Customer pages (8)
 import HomePage from '../pages/customer/HomePage';
 import MoviesPage from '../pages/customer/MoviesPage';
+import ClipsPage from '../pages/customer/ClipsPage';
+import SearchPage from '../pages/customer/SearchPage';
+import MyNetflixPage from '../pages/customer/MyNetflixPage';
 import MovieDetailsPage from '../pages/customer/MovieDetailsPage';
 import SeatSelectionPage from '../pages/customer/SeatSelectionPage';
 import CheckoutPage from '../pages/customer/CheckoutPage';
@@ -28,10 +31,15 @@ import NotFoundPage from '../pages/NotFoundPage';
 export default function AppRoutes() {
   return (
     <Routes>
+      {/* Fullscreen Vertical Shorts / Clips Trailer Feed */}
+      <Route path={ROUTES.CLIPS} element={<ClipsPage />} />
+
       {/* Customer Storefront Shell */}
       <Route element={<CustomerLayout />}>
         <Route path={ROUTES.HOME} element={<HomePage />} />
         <Route path={ROUTES.MOVIES} element={<MoviesPage />} />
+        <Route path={ROUTES.SEARCH} element={<SearchPage />} />
+        <Route path={ROUTES.MY_NETFLIX} element={<MyNetflixPage />} />
         <Route path={ROUTES.MOVIE_DETAILS} element={<MovieDetailsPage />} />
         <Route path={ROUTES.SEAT_SELECTION} element={<SeatSelectionPage />} />
         <Route path={ROUTES.CHECKOUT} element={<CheckoutPage />} />

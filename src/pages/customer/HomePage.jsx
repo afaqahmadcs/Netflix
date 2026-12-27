@@ -1,89 +1,176 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertCircle, Film, RefreshCw } from 'lucide-react';
+import { Button, EmptyState } from '../../components/common';
 import {
   HeroBanner,
+  HomePageSkeleton,
+  MobileHomeView,
   MovieCarousel,
   MovieQuickViewModal,
+  TrailerPlayerModal,
 } from '../../components/customer';
-import {
-  HERO_MOVIES,
-  NOW_SHOWING_MOVIES,
-  POPULAR_MOVIES,
-  TRENDING_MOVIES,
-  UPCOMING_MOVIES,
-} from '../../data/movies';
-import { ROUTES, buildSeatSelectionPath } from '../../routes/routePaths';
+import { useEngagement } from '../../context/EngagementContext';
+import { buildHomepageSections, fetchPublishedCatalog } from '../../services';
+import { ROUTES } from '../../routes/routePaths';
 
 export default function HomePage() {
-  const [selectedMovie, setSelectedMovie] = useState(null);
-  const navigate = useNavigate();
+  const { recordTrailerView } = useEngagement();
+  const [titles, setTitles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [selectedTitle, setSelectedTitle] = useState(null);
+  const [playerState, setPlayerState] = useState({ movie: null, trailer: null });
 
-  const handleBookMovie = (movie) => {
-    navigate(buildSeatSelectionPath(movie.slug));
+  const loadCatalog = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await fetchPublishedCatalog();
+      setTitles(data);
+    } catch (err) {
+      setError(err?.message || 'Unable to load titles from Supabase.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCatalog();
+  }, [loadCatalog]);
+
+  // Shuffled fresh on every page entry / refresh
+  const sections = useMemo(() => buildHomepageSections(titles, { shuffle: true }), [titles]);
+
+  const handlePlayTrailer = (movie, trailer = null) => {
+    if (!movie) return;
+    const chosen = trailer || movie.primaryTrailer || movie.trailers?.[0] || null;
+    if (chosen) recordTrailerView(movie.id, chosen.id);
+    setPlayerState({ movie, trailer: chosen });
   };
 
-  return (
-    <div className="flex w-full min-w-0 flex-col bg-surface overflow-x-clip">
-      {/* 1. Full-bleed Netflix-style Hero Billboard */}
-      <HeroBanner
-        movies={HERO_MOVIES}
-        onBookMovie={handleBookMovie}
-        onSelectMovie={setSelectedMovie}
-      />
+  if (loading) {
+    return <HomePageSkeleton />;
+  }
 
-      {/* Overlapping First Row pulls tightly into hero fade just like Netflix */}
-      <div className="relative z-20 -mt-[118px] flex min-w-0 flex-col gap-6 pb-6 sm:-mt-[168px] sm:gap-7 lg:-mt-[190px] lg:gap-7">
-        {/* 2. Trending & Featured */}
-        <MovieCarousel
-          id="trending-now"
-          title="Trending & Featured"
-          actionLabel="Explore All"
-          actionTo={ROUTES.MOVIES}
-          movies={TRENDING_MOVIES}
-          onSelectMovie={setSelectedMovie}
-          onBookMovie={handleBookMovie}
-        />
-
-        {/* 3. Popular Movies (no fabricated Top 10 rankings) */}
-        <MovieCarousel
-          id="popular-movies"
-          title="Popular Movies"
-          actionLabel="Explore All"
-          actionTo={ROUTES.MOVIES}
-          movies={POPULAR_MOVIES}
-          onSelectMovie={setSelectedMovie}
-          onBookMovie={handleBookMovie}
-        />
-
-        {/* 4. Now Showing */}
-        <MovieCarousel
-          id="now-showing"
-          title="Now Showing"
-          actionLabel="All Showtimes"
-          actionTo={ROUTES.MOVIES}
-          movies={NOW_SHOWING_MOVIES}
-          badgeVariant="format"
-          onSelectMovie={setSelectedMovie}
-          onBookMovie={handleBookMovie}
-        />
-
-        {/* 5. Upcoming Releases */}
-        <MovieCarousel
-          id="upcoming-movies"
-          title="Upcoming Releases"
-          actionLabel="Explore All"
-          actionTo={ROUTES.MOVIES}
-          movies={UPCOMING_MOVIES}
-          badgeVariant="release"
-          onSelectMovie={setSelectedMovie}
-          onBookMovie={handleBookMovie}
+  if (error) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center px-[3.5%] py-16">
+        <EmptyState
+          icon={AlertCircle}
+          title="Unable to load Netflix catalog"
+          description={error}
+          className="w-full max-w-lg"
+          action={
+            <Button variant="primary" size="md" className="rounded-full" onClick={loadCatalog}>
+              <RefreshCw size={16} />
+              Retry
+            </Button>
+          }
         />
       </div>
+    );
+  }
 
-      {/* Movie Quick-View Modal */}
+  if (!titles.length) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center px-[3.5%] py-16">
+        <EmptyState
+          icon={Film}
+          title="No published titles yet"
+          description="Published movies, series, anime, and documentaries from Supabase will appear here automatically."
+          className="w-full max-w-lg"
+          action={
+            <Button variant="outline" size="md" className="rounded-full" onClick={loadCatalog}>
+              <RefreshCw size={16} />
+              Refresh
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  const rows = [
+    { id: 'todays-picks', title: "Today's Top Picks for You", actionLabel: 'Explore All', actionTo: ROUTES.MOVIES, movies: sections.todaysPicks },
+    { id: 'critically-acclaimed-shows', title: 'Critically Acclaimed TV Shows', actionLabel: 'Explore Shows', actionTo: `${ROUTES.MOVIES}?type=web_series`, movies: sections.criticallyAcclaimedShows },
+    { id: 'new-releases', title: 'New Releases', actionLabel: 'Explore New', actionTo: ROUTES.MOVIES, movies: sections.newReleases },
+    { id: 'top-rated', title: 'Top Rated', actionLabel: 'Explore All', actionTo: ROUTES.MOVIES, movies: sections.topRated },
+    { id: 'we-think-youll-love', title: "We Think You'll Love These", actionLabel: 'Explore All', actionTo: ROUTES.MOVIES, movies: sections.weThinkYoullLove },
+    { id: 'intl-action-adventure', title: 'International TV Action & Adventure', actionLabel: 'More International', actionTo: `${ROUTES.MOVIES}?international=1`, movies: sections.intlActionAdventure },
+    { id: 'scifi-shows', title: "Sci-Fi Shows You Can't Stop Watching", actionLabel: 'More Sci-Fi', actionTo: `${ROUTES.MOVIES}?genre=sci-fi`, movies: sections.scifiShows },
+    { id: 'suspenseful-thrillers', title: 'Suspenseful Thrillers', actionLabel: 'More Thrillers', actionTo: `${ROUTES.MOVIES}?genre=thriller`, movies: sections.suspensefulThrillers },
+    { id: 'holiday-wonderland', title: 'Holiday Wonderland', actionLabel: 'Explore Holiday', actionTo: ROUTES.MOVIES, movies: sections.holiday },
+    { id: 'tv-dramas', title: 'TV Dramas', actionLabel: 'More Drama', actionTo: `${ROUTES.MOVIES}?genre=drama`, movies: sections.tvDramas },
+    { id: 'tv-thrillers-mysteries', title: 'TV Thrillers & Mysteries', actionLabel: 'More Mystery', actionTo: `${ROUTES.MOVIES}?genre=crime-mystery`, movies: sections.tvThrillersMysteries },
+    { id: 'adrenaline-movies', title: 'Adrenaline Rush Movies', actionLabel: 'More Action', actionTo: `${ROUTES.MOVIES}?genre=action`, movies: sections.adrenalineMovies },
+    { id: 'exciting-tv-shows', title: 'Exciting TV Shows', actionLabel: 'Explore Shows', actionTo: `${ROUTES.MOVIES}?type=web_series`, movies: sections.excitingTvShows },
+    { id: 'scifi-fantasy', title: 'Sci-Fi & Fantasy', actionLabel: 'More Sci-Fi', actionTo: `${ROUTES.MOVIES}?genre=sci-fi`, movies: sections.scifiFantasyAll },
+    { id: 'action-crime', title: 'Action & Crime', actionLabel: 'More Action', actionTo: `${ROUTES.MOVIES}?genre=action`, movies: sections.actionCrime },
+    { id: 'romance-drama', title: 'Romance & Drama', actionLabel: 'More Drama', actionTo: `${ROUTES.MOVIES}?genre=drama`, movies: sections.romanceDrama },
+    { id: 'horror-mystery-scifi', title: 'Horror, Mystery & Sci-Fi', actionLabel: 'More Sci-Fi', actionTo: `${ROUTES.MOVIES}?genre=sci-fi`, movies: sections.horrorMysteryScifi },
+    { id: 'animation-anime', title: 'Animation & Anime', actionLabel: 'Explore Anime', actionTo: `${ROUTES.MOVIES}?type=anime`, movies: sections.animationAnime },
+    { id: 'comedy-family', title: 'Comedy & Family', actionLabel: 'Explore All', actionTo: ROUTES.MOVIES, movies: sections.comedyFamily },
+    { id: 'crime-dramas', title: 'Relentless Crime Dramas', actionLabel: 'More Crime', actionTo: `${ROUTES.MOVIES}?genre=crime-mystery`, movies: sections.crimeDramas },
+    { id: 'international-tv-shows', title: 'International TV Shows', actionLabel: 'Explore International', actionTo: `${ROUTES.MOVIES}?international=1`, movies: sections.internationalTvShows },
+    { id: 'korean-wave', title: 'Korean Spotlight', actionLabel: 'More Korean', actionTo: `${ROUTES.MOVIES}?industry=korean`, movies: sections.koreanWave },
+    { id: 'bollywood-spotlight', title: 'South Asian Spotlight', actionLabel: 'More Bollywood', actionTo: `${ROUTES.MOVIES}?industry=bollywood`, movies: sections.bollywoodSouthAsia },
+    { id: 'documentaries-specials', title: 'Documentaries & Specials', actionLabel: 'Explore Docs', actionTo: `${ROUTES.MOVIES}?type=documentary`, movies: sections.documentariesAndSpecials },
+    { id: 'upcoming-releases', title: 'Coming Soon', actionLabel: 'Explore All', actionTo: ROUTES.MOVIES, movies: sections.upcomingReleases },
+    { id: 'movies', title: 'Movies', actionLabel: 'Explore Movies', actionTo: `${ROUTES.MOVIES}?type=movie`, movies: sections.movies },
+    { id: 'tv-shows', title: 'Bingeworthy TV Shows', actionLabel: 'Explore Shows', actionTo: `${ROUTES.MOVIES}?type=web_series`, movies: sections.tvShows },
+    { id: 'more-discoveries', title: 'Classics & Hidden Gems', actionLabel: 'Explore All', actionTo: ROUTES.MOVIES, movies: sections.moreDiscoveries },
+  ].filter((row) => row.movies.length > 0);
+
+  return (
+    <div className="flex w-full min-w-0 flex-col bg-[#141414] pb-6 md:pb-20 overflow-x-clip">
+      {/* Dedicated Mobile Home (<768px): Tall 4:5 Portrait Hero + 3-Col 2:3 Poster Rows */}
+      <MobileHomeView
+        heroMovie={sections.heroTitles[0]}
+        rows={rows}
+        onSelectMovie={setSelectedTitle}
+        onPlayTrailer={handlePlayTrailer}
+      />
+
+      {/* Desktop Home (>=768px) — Untouched */}
+      <div className="hidden md:flex md:w-full md:min-w-0 md:flex-col">
+        {/* 1. Shuffled 2026 Netflix Rounded Inset Billboard Hero */}
+        <HeroBanner
+          movie={sections.heroTitles[0]}
+          movies={sections.heroTitles}
+          onSelectMovie={setSelectedTitle}
+          onPlayTrailer={handlePlayTrailer}
+        />
+
+        {/* 2. Rich Dynamic Shuffled Netflix-Style Rows */}
+        <div className="relative z-20 mt-2 flex min-w-0 flex-col gap-9 sm:gap-10">
+          {rows.map((row) => (
+            <MovieCarousel
+              key={row.id}
+              id={row.id}
+              title={row.title}
+              actionLabel={row.actionLabel}
+              actionTo={row.actionTo}
+              movies={row.movies}
+              onSelectMovie={setSelectedTitle}
+              onPlayTrailer={handlePlayTrailer}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* 2026 Netflix More Info Modal (Image 1) */}
       <MovieQuickViewModal
-        movie={selectedMovie}
-        onClose={() => setSelectedMovie(null)}
+        movie={selectedTitle}
+        onClose={() => setSelectedTitle(null)}
+        onSelectMovie={setSelectedTitle}
+      />
+
+      {/* Embedded YouTube Trailer Player Modal */}
+      <TrailerPlayerModal
+        movie={playerState.movie}
+        initialTrailer={playerState.trailer}
+        open={Boolean(playerState.movie)}
+        onClose={() => setPlayerState({ movie: null, trailer: null })}
       />
     </div>
   );
