@@ -9,6 +9,7 @@ import {
   toggleWatchlistItem,
 } from '../services/engagementService';
 import { ROUTES } from '../routes/routePaths';
+import { syncProfilesFromUser } from '../utils/profileSelection';
 
 const EngagementContext = createContext(null);
 
@@ -89,6 +90,9 @@ export function EngagementProvider({ children }) {
       setUser(nextUser);
       setAdminChecked(false);
       setIsAdmin(false);
+      if (nextUser) {
+        syncProfilesFromUser(nextUser);
+      }
       await Promise.all([
         hydrateEngagement(nextUser?.id || null, seq),
         verifyAdminRole(nextUser?.id || null, seq),

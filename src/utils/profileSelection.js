@@ -1,3 +1,5 @@
+import { supabase } from '../lib/supabaseClient';
+
 const PROFILE_KEY = 'netflix:selected-profile';
 const PROFILES_LIST_PREFIX = 'netflix:viewer-profiles';
 const PREFS_KEY = 'netflix:viewer-prefs';
@@ -34,6 +36,54 @@ function selectedKey(userId) {
   return userId ? `${PROFILE_KEY}:${userId}` : PROFILE_KEY;
 }
 
+function notifyUpdated() {
+  try {
+    window.dispatchEvent(new CustomEvent('netflix:profiles-updated'));
+  } catch {
+    // Ignore non-browser environments
+  }
+}
+
+async function pushProfilesToSupabase(safeProfiles) {
+  if (!supabase) return;
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (!data?.session?.user) return;
+    await supabase.auth.updateUser({
+      data: { viewer_profiles: safeProfiles },
+    });
+  } catch {
+    // Keep local cache working cleanly even if offline or rate-limited
+  }
+}
+
+/**
+ * Hydrates local cache from Supabase Auth user_metadata on login / new device.
+ * If this account already has local profiles created before cloud sync, migrates them up once.
+ */
+export function syncProfilesFromUser(user) {
+  if (!user?.id) return [];
+  const cloud = user.user_metadata?.viewer_profiles;
+
+  if (Array.isArray(cloud)) {
+    const safeCloud = cloud.slice(0, 5);
+    try {
+      window.localStorage.setItem(profilesKey(user.id), JSON.stringify(safeCloud));
+    } catch {
+      // Ignore storage quota errors
+    }
+    notifyUpdated();
+    return safeCloud;
+  }
+
+  // Account has no cloud profiles yet — migrate any existing local profiles up to Supabase
+  const local = getProfiles(user.id);
+  if (local.length > 0) {
+    pushProfilesToSupabase(local);
+  }
+  return local;
+}
+
 export function getSelectedProfile(userId) {
   try {
     return window.sessionStorage.getItem(selectedKey(userId)) || window.sessionStorage.getItem(PROFILE_KEY) || '';
@@ -48,7 +98,7 @@ export function setSelectedProfile(profileId, userId) {
     if (userId) {
       window.sessionStorage.setItem(selectedKey(userId), profileId);
     }
-    window.dispatchEvent(new CustomEvent('netflix:profiles-updated'));
+    notifyUpdated();
   } catch {
     // Continue safely without persisted profile state.
   }
@@ -60,7 +110,7 @@ export function clearSelectedProfile(userId) {
     if (userId) {
       window.sessionStorage.removeItem(selectedKey(userId));
     }
-    window.dispatchEvent(new CustomEvent('netflix:profiles-updated'));
+    notifyUpdated();
   } catch {
     // Continue even if sessionStorage is unavailable.
   }
@@ -93,9 +143,12 @@ export function saveProfiles(profiles, userId) {
   const safe = Array.isArray(profiles) ? profiles.slice(0, 5) : [];
   try {
     window.localStorage.setItem(profilesKey(userId), JSON.stringify(safe));
-    window.dispatchEvent(new CustomEvent('netflix:profiles-updated'));
   } catch {
     // Ignore storage quota errors cleanly.
+  }
+  notifyUpdated();
+  if (userId) {
+    pushProfilesToSupabase(safe);
   }
   return safe;
 }
