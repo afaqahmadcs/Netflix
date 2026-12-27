@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Check, Lock, Pencil, Plus, Shield, X } from 'lucide-react';
+import { Check, Loader2, Lock, Pencil, Plus, Shield, X } from 'lucide-react';
 import { Logo } from '../../components/common';
 import ProfileAvatar from '../../components/customer/ProfileAvatar';
 import { useEngagement } from '../../context/EngagementContext';
+import { supabase } from '../../lib/supabaseClient';
 import {
   AVATAR_PRESETS,
   MATURITY_LEVELS,
   createProfile,
   getProfiles,
   setSelectedProfile,
+  updateProfile,
 } from '../../utils/profileSelection';
 import { ROUTES } from '../../routes/routePaths';
 import { cn } from '../../utils/formatters';
@@ -22,10 +24,18 @@ export default function ProfileSelectionPage() {
   const [profiles, setProfiles] = useState(() => getProfiles(userId));
   const [manageMode, setManageMode] = useState(false);
 
-  // PIN unlock modal
+  // Fullscreen PIN Lock state (4 separate digit boxes)
   const [pinTarget, setPinTarget] = useState(null);
-  const [pinInput, setPinInput] = useState('');
+  const [pinDigits, setPinDigits] = useState(['', '', '', '']);
   const [pinError, setPinError] = useState('');
+  const boxRefs = useRef([]);
+
+  // Forgot PIN verification flow (real Supabase password check)
+  const [forgotStep, setForgotStep] = useState(null); // null | 'verify' | 'reset'
+  const [acctPassword, setAcctPassword] = useState('');
+  const [newPin, setNewPin] = useState('');
+  const [forgotError, setForgotError] = useState('');
+  const [forgotBusy, setForgotBusy] = useState(false);
 
   // Create Profile modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -46,11 +56,126 @@ export default function ProfileSelectionPage() {
     return () => window.removeEventListener('netflix:profiles-updated', sync);
   }, [userId]);
 
+  useEffect(() => {
+    if (pinTarget && !forgotStep) {
+      window.setTimeout(() => boxRefs.current[0]?.focus(), 40);
+    }
+  }, [pinTarget, forgotStep]);
+
   if (!authReady) return <div className="fixed inset-0 bg-black" />;
   if (!isAuthenticated) return <Navigate to={ROUTES.LOGIN} replace />;
 
   const anyLocked = profiles.some((p) => p.locked && p.pin);
   const isEmpty = profiles.length === 0;
+
+  const closePinOverlay = () => {
+    setPinTarget(null);
+    setPinDigits(['', '', '', '']);
+    setPinError('');
+    setForgotStep(null);
+    setAcctPassword('');
+    setNewPin('');
+    setForgotError('');
+  };
+
+  const evaluatePin = (nextDigits) => {
+    const code = nextDigits.join('');
+    if (code.length < 4 || !pinTarget) return;
+    if (code === pinTarget.pin) {
+      setSelectedProfile(pinTarget.id, userId);
+      closePinOverlay();
+      navigate(ROUTES.HOME, { replace: true });
+    } else {
+      setPinError('Incorrect PIN. Please try again.');
+      window.setTimeout(() => {
+        setPinDigits(['', '', '', '']);
+        boxRefs.current[0]?.focus();
+      }, 220);
+    }
+  };
+
+  const handleDigitChange = (index, rawVal) => {
+    const cleaned = rawVal.replace(/\D/g, '');
+    if (pinError) setPinError('');
+
+    // Handle paste of 4 digits
+    if (cleaned.length > 1) {
+      const sliced = cleaned.slice(0, 4).split('');
+      const next = ['', '', '', ''].map((_, i) => sliced[i] || '');
+      setPinDigits(next);
+      const focusIdx = Math.min(3, sliced.length - 1);
+      boxRefs.current[focusIdx]?.focus();
+      evaluatePin(next);
+      return;
+    }
+
+    const next = [...pinDigits];
+    next[index] = cleaned;
+    setPinDigits(next);
+
+    if (cleaned && index < 3) {
+      boxRefs.current[index + 1]?.focus();
+    }
+    evaluatePin(next);
+  };
+
+  const handleDigitKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !pinDigits[index] && index > 0) {
+      boxRefs.current[index - 1]?.focus();
+    } else if (e.key === 'Escape') {
+      closePinOverlay();
+    }
+  };
+
+  const handleVerifyAccountPassword = async (e) => {
+    e.preventDefault();
+    setForgotError('');
+    if (!supabase || !user?.email) {
+      setForgotError('Unable to verify account right now.');
+      return;
+    }
+    if (!acctPassword) {
+      setForgotError('Please enter your account password.');
+      return;
+    }
+    setForgotBusy(true);
+    const { error } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password: acctPassword,
+    });
+    setForgotBusy(false);
+    if (error) {
+      setForgotError('Incorrect account password. Please try again.');
+      return;
+    }
+    setAcctPassword('');
+    setForgotStep('reset');
+  };
+
+  const handleSaveNewPin = (e) => {
+    e.preventDefault();
+    setForgotError('');
+    const digits = newPin.replace(/\D/g, '').slice(0, 4);
+    if (digits.length !== 4) {
+      setForgotError('Please enter a new 4-digit PIN.');
+      return;
+    }
+    const updated = updateProfile(pinTarget.id, { locked: true, pin: digits }, userId);
+    setProfiles(updated);
+    setSelectedProfile(pinTarget.id, userId);
+    closePinOverlay();
+    showToast('Profile PIN updated and unlocked.');
+    navigate(ROUTES.HOME, { replace: true });
+  };
+
+  const handleRemoveLock = () => {
+    const updated = updateProfile(pinTarget.id, { locked: false, pin: '' }, userId);
+    setProfiles(updated);
+    setSelectedProfile(pinTarget.id, userId);
+    closePinOverlay();
+    showToast('Profile Lock removed.');
+    navigate(ROUTES.HOME, { replace: true });
+  };
 
   const openCreateModal = () => {
     setDraft({
@@ -90,42 +215,13 @@ export default function ProfileSelectionPage() {
     }
     if (profile.locked && profile.pin) {
       setPinTarget(profile);
-      setPinInput('');
+      setPinDigits(['', '', '', '']);
       setPinError('');
+      setForgotStep(null);
       return;
     }
     setSelectedProfile(profile.id, userId);
     navigate(ROUTES.HOME, { replace: true });
-  };
-
-  const handlePinChange = (raw) => {
-    const digits = raw.replace(/\D/g, '').slice(0, 4);
-    setPinInput(digits);
-    if (pinError) setPinError('');
-
-    if (pinTarget && digits.length === 4) {
-      if (digits === pinTarget.pin) {
-        setSelectedProfile(pinTarget.id, userId);
-        setPinTarget(null);
-        navigate(ROUTES.HOME, { replace: true });
-      } else {
-        setPinError('Incorrect PIN. Please try again.');
-        window.setTimeout(() => setPinInput(''), 180);
-      }
-    }
-  };
-
-  const handlePinSubmit = (e) => {
-    e.preventDefault();
-    if (!pinTarget) return;
-    if (pinInput === pinTarget.pin) {
-      setSelectedProfile(pinTarget.id, userId);
-      setPinTarget(null);
-      navigate(ROUTES.HOME, { replace: true });
-    } else {
-      setPinError('Incorrect PIN. Please try again.');
-      setPinInput('');
-    }
   };
 
   return (
@@ -143,7 +239,6 @@ export default function ProfileSelectionPage() {
 
       {/* Center Stage */}
       <section className="flex flex-1 flex-col items-center justify-center px-6 pb-16 pt-2 text-center">
-        {/* Shield + Profile Lock status indicator (matches screenshots 1 & 2) */}
         {anyLocked && (
           <div className="mb-8 flex flex-col items-center gap-2.5">
             <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-b from-fuchsia-500 via-pink-600 to-rose-700 shadow-[0_0_28px_rgba(236,72,153,0.45)] ring-2 ring-pink-300/50">
@@ -164,7 +259,6 @@ export default function ProfileSelectionPage() {
           </p>
         )}
 
-        {/* Profile Tiles Row */}
         <div className="mt-10 flex max-w-5xl flex-wrap items-start justify-center gap-6 sm:gap-8">
           {profiles.map((profile) => (
             <button
@@ -180,7 +274,6 @@ export default function ProfileSelectionPage() {
                   className="h-full w-full rounded-[12px] text-[42px] sm:text-[50px]"
                 />
 
-                {/* Manage mode dim + centered pencil overlay (matches screenshot 2) */}
                 {manageMode && (
                   <div className="absolute inset-0 flex items-center justify-center bg-black/52 transition-colors group-hover:bg-black/40">
                     <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-white/85 bg-black/35 text-white">
@@ -189,7 +282,6 @@ export default function ProfileSelectionPage() {
                   </div>
                 )}
 
-                {/* Bottom-left subtle Lock badge (matches screenshot 1) */}
                 {!manageMode && profile.locked && profile.pin && (
                   <span
                     aria-label="Profile locked"
@@ -206,7 +298,6 @@ export default function ProfileSelectionPage() {
             </button>
           ))}
 
-          {/* Add Profile Tile (only while < 5 profiles) */}
           {profiles.length < 5 && (
             <button
               key="add-profile"
@@ -224,7 +315,6 @@ export default function ProfileSelectionPage() {
           )}
         </div>
 
-        {/* Bottom Pill Button: Manage Profiles / Done (matches screenshots 1 & 2) */}
         {!isEmpty && (
           <div className="mt-14">
             {manageMode ? (
@@ -249,6 +339,168 @@ export default function ProfileSelectionPage() {
           </div>
         )}
       </section>
+
+      {/* FULLSCREEN PIN LOCK SCREEN (matches uploaded Screenshot 1 exactly!) */}
+      {pinTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Enter profile PIN"
+          className="fixed inset-0 z-[85] flex flex-col items-center justify-center px-6 text-center text-white"
+          style={{
+            background:
+              'radial-gradient(ellipse 90% 65% at 50% 0%, rgba(78, 16, 22, 0.72) 0%, rgba(30, 8, 11, 0.94) 55%, #0c0405 100%)',
+          }}
+        >
+          {/* Top-right circular X close button */}
+          <button
+            type="button"
+            onClick={closePinOverlay}
+            aria-label="Close PIN screen"
+            className="absolute right-6 top-6 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/35 bg-white/[0.05] text-white transition-colors hover:border-white hover:bg-white/15"
+          >
+            <X size={21} />
+          </button>
+
+          {!forgotStep && (
+            <div className="flex flex-col items-center">
+              <p className="text-[14px] font-medium text-white/80">
+                Profile Lock is currently on.
+              </p>
+              <h2 className="mt-2.5 text-[28px] font-bold tracking-tight text-white sm:text-[38px]">
+                Enter your pin to access this profile.
+              </h2>
+
+              {/* 4 Tall Rounded Digit Boxes */}
+              <div className="mt-8 flex items-center justify-center gap-3.5 sm:gap-4">
+                {pinDigits.map((digit, idx) => (
+                  <input
+                    key={idx}
+                    ref={(el) => {
+                      boxRefs.current[idx] = el;
+                    }}
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    aria-label={`PIN digit ${idx + 1}`}
+                    value={digit}
+                    onChange={(e) => handleDigitChange(idx, e.target.value)}
+                    onKeyDown={(e) => handleDigitKeyDown(idx, e)}
+                    className={cn(
+                      'h-[84px] w-[64px] rounded-[12px] border bg-black/30 text-center text-[32px] font-bold text-white transition-all focus:outline-none sm:h-[96px] sm:w-[74px]',
+                      pinError
+                        ? 'border-[#ff4d4f] ring-1 ring-[#ff4d4f]'
+                        : 'border-white/25 focus:border-white focus:ring-2 focus:ring-white/80'
+                    )}
+                  />
+                ))}
+              </div>
+
+              <div className="mt-5 h-6">
+                {pinError && (
+                  <p role="alert" className="text-[14px] font-medium text-[#ff6b6b]">
+                    {pinError}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotError('');
+                  setAcctPassword('');
+                  setForgotStep('verify');
+                }}
+                className="mt-14 text-[16px] font-semibold text-white/95 transition-colors hover:text-white hover:underline"
+              >
+                Forgot Pin?
+              </button>
+            </div>
+          )}
+
+          {/* Forgot PIN Step 1: Verify real Supabase Account Password */}
+          {forgotStep === 'verify' && (
+            <form
+              onSubmit={handleVerifyAccountPassword}
+              className="w-full max-w-sm rounded-2xl border border-white/15 bg-black/55 p-7 text-left shadow-2xl backdrop-blur-md"
+            >
+              <p className="text-[12px] font-semibold uppercase tracking-widest text-[#e50914]">
+                Verify Identity
+              </p>
+              <h2 className="mt-1 text-[22px] font-bold">Reset PIN for {pinTarget.name}</h2>
+              <p className="mt-1.5 text-[13.5px] text-white/70">
+                Enter your account password for <strong className="text-white">{user?.email}</strong> to reset or remove this profile lock.
+              </p>
+              <input
+                type="password"
+                autoFocus
+                value={acctPassword}
+                onChange={(e) => setAcctPassword(e.target.value)}
+                placeholder="Account password"
+                className="mt-5 w-full rounded-lg border border-white/30 bg-black/45 px-4 py-3 text-[15px] text-white placeholder:text-white/50 focus:border-white focus:outline-none"
+              />
+              {forgotError && <p className="mt-2.5 text-[13px] text-[#ff6b6b]">{forgotError}</p>}
+              <div className="mt-5 flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setForgotStep(null)}
+                  className="flex-1 rounded-lg border border-white/25 py-2.5 text-[14px] font-semibold text-white hover:bg-white/10"
+                >
+                  Back
+                </button>
+                <button
+                  type="submit"
+                  disabled={forgotBusy}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#E50914] py-2.5 text-[14px] font-semibold text-white hover:bg-[#f6121d] disabled:opacity-60"
+                >
+                  {forgotBusy && <Loader2 size={15} className="animate-spin" />}
+                  Verify
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Forgot PIN Step 2: Set New PIN or Remove Lock */}
+          {forgotStep === 'reset' && (
+            <form
+              onSubmit={handleSaveNewPin}
+              className="w-full max-w-sm rounded-2xl border border-white/15 bg-black/55 p-7 text-left shadow-2xl backdrop-blur-md"
+            >
+              <p className="text-[12px] font-semibold uppercase tracking-widest text-emerald-400">
+                Identity Verified
+              </p>
+              <h2 className="mt-1 text-[22px] font-bold">Choose a new PIN</h2>
+              <p className="mt-1.5 text-[13.5px] text-white/70">
+                Set a new 4-digit PIN for <strong>{pinTarget.name}</strong>, or remove the lock completely.
+              </p>
+              <input
+                type="password"
+                inputMode="numeric"
+                autoFocus
+                maxLength={4}
+                value={newPin}
+                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="••••"
+                className="mt-5 w-full rounded-lg border border-white/30 bg-black/45 px-4 py-3 text-center text-[24px] tracking-[0.5em] text-white focus:border-white focus:outline-none"
+              />
+              {forgotError && <p className="mt-2.5 text-[13px] text-[#ff6b6b]">{forgotError}</p>}
+              <button
+                type="submit"
+                className="mt-5 w-full rounded-lg bg-[#E50914] py-2.5 text-[14.5px] font-semibold text-white hover:bg-[#f6121d]"
+              >
+                Save New PIN &amp; Enter
+              </button>
+              <button
+                type="button"
+                onClick={handleRemoveLock}
+                className="mt-2.5 w-full rounded-lg border border-white/25 py-2.5 text-[14px] font-semibold text-white hover:bg-white/10"
+              >
+                Turn Off Profile Lock
+              </button>
+            </form>
+          )}
+        </div>
+      )}
 
       {/* Create Profile Modal */}
       {createOpen && (
@@ -405,57 +657,6 @@ export default function ProfileSelectionPage() {
                 Create Profile
               </button>
             </div>
-          </form>
-        </div>
-      )}
-
-      {/* PIN Unlock Modal */}
-      {pinTarget && (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Enter profile PIN"
-          onClick={() => setPinTarget(null)}
-        >
-          <form
-            onSubmit={handlePinSubmit}
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm rounded-2xl border border-white/15 bg-[#1b1b1d] p-6 text-center text-white shadow-2xl"
-          >
-            <button
-              type="button"
-              onClick={() => setPinTarget(null)}
-              aria-label="Close PIN dialog"
-              className="absolute right-3 top-3 rounded-full p-1.5 text-[#a1a1aa] hover:bg-white/10 hover:text-white"
-            >
-              <X size={18} />
-            </button>
-            <span className="mx-auto mb-3 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white">
-              <Lock size={20} />
-            </span>
-            <p className="text-[12px] uppercase tracking-widest text-[#a1a1aa]">Profile Lock</p>
-            <h2 className="mt-1 text-[20px] font-bold">Enter PIN for {pinTarget.name}</h2>
-            <input
-              type="password"
-              inputMode="numeric"
-              autoFocus
-              maxLength={4}
-              value={pinInput}
-              onChange={(e) => handlePinChange(e.target.value)}
-              placeholder="••••"
-              className="mt-5 w-44 rounded-lg border border-white/25 bg-[#111] px-4 py-3 text-center text-2xl tracking-[0.45em] text-white focus:border-white focus:outline-none"
-            />
-            <p className="mt-2.5 text-[12px] text-[#a1a1aa]">
-              Automatically unlocks when you enter the correct 4-digit PIN.
-            </p>
-            {pinError && <p className="mt-3 text-[13px] text-[#f87171]">{pinError}</p>}
-            <button
-              type="submit"
-              className="mt-5 w-full rounded-lg bg-[#e50914] py-2.5 text-[14px] font-semibold text-white hover:bg-[#c11119]"
-            >
-              Unlock Profile
-            </button>
           </form>
         </div>
       )}
