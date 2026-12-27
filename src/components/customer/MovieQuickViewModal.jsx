@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Check,
   ChevronDown,
@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEngagement } from '../../context/EngagementContext';
+import { useIsDesktop } from '../../hooks/useIsDesktop';
 import { useActivePreview, usePreviewSound } from '../../hooks/usePreviewSound';
 import { fetchRelatedTitles } from '../../services';
 import { buildMovieDetailsPath } from '../../routes/routePaths';
@@ -47,6 +48,8 @@ function getModalHeadingClass(title = '') {
 }
 
 export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
+  const navigate = useNavigate();
+  const isDesktop = useIsDesktop();
   const { isInWatchlist, isLiked, toggleWatchlist, toggleLike, recordTrailerView } =
     useEngagement();
   const { isMuted, toggleMute: toggleGlobalMute } = usePreviewSound();
@@ -60,6 +63,7 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
   const [relatedTitles, setRelatedTitles] = useState([]);
   const [loadingRelated, setLoadingRelated] = useState(false);
   const [relatedExpanded, setRelatedExpanded] = useState(false);
+  const [synopsisExpanded, setSynopsisExpanded] = useState(false);
   const [modalHeroPaused, setModalHeroPaused] = useState(false);
   const overlayRef = useRef(null);
   const heroBoxRef = useRef(null);
@@ -69,6 +73,14 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
   useEffect(() => {
     setCurrentMovie(movie);
   }, [movie]);
+
+  // Never show the cramped desktop modal on mobile — redirect to the clean full-page MobileDetailsView
+  useEffect(() => {
+    if (movie?.slug && !isDesktop) {
+      onClose?.();
+      navigate(buildMovieDetailsPath(movie.slug));
+    }
+  }, [movie?.slug, isDesktop, navigate, onClose]);
 
   const closeFullscreenPlayer = () => {
     setShowFullPlayer(false);
@@ -100,6 +112,7 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
     setHeroAutoPlay(false);
     setHeroIframeLoaded(false);
     setRelatedExpanded(false);
+    setSynopsisExpanded(false);
     setModalHeroPaused(false);
     initialMutedRef.current = isMuted;
     setActiveTrailerId(currentMovie.primaryTrailer?.id || currentMovie.trailers?.[0]?.id || null);
@@ -156,7 +169,7 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
     return () => observer.disconnect();
   }, [showFullPlayer, heroAutoPlay, isMuted]);
 
-  if (!movie || !currentMovie) return null;
+  if (!movie || !currentMovie || !isDesktop) return null;
 
   const trailers = currentMovie.trailers || [];
   const activeTrailer =
@@ -374,9 +387,25 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
                 <p className="text-[12.5px] text-[#a1a1aa]">{currentMovie.maturityNotes}</p>
               )}
 
-              <p className="text-[15px] leading-[1.6] text-[#ececef]">
-                {currentMovie.synopsis || currentMovie.description || 'No synopsis available yet.'}
-              </p>
+              <div className="space-y-1.5">
+                <p
+                  className={cn(
+                    'text-[14.5px] leading-[1.55] text-[#ececef]',
+                    !synopsisExpanded && 'line-clamp-3'
+                  )}
+                >
+                  {currentMovie.synopsis || currentMovie.description || 'No synopsis available yet.'}
+                </p>
+                {(currentMovie.synopsis || currentMovie.description || '').length > 180 && (
+                  <button
+                    type="button"
+                    onClick={() => setSynopsisExpanded((prev) => !prev)}
+                    className="text-[13px] font-semibold text-[#bcbcc2] hover:text-white"
+                  >
+                    {synopsisExpanded ? 'Show less' : 'more'}
+                  </button>
+                )}
+              </div>
 
               <Link
                 to={buildMovieDetailsPath(currentMovie.slug)}

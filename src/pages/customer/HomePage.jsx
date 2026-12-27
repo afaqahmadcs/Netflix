@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AlertCircle, Film, RefreshCw } from 'lucide-react';
 import { Button, EmptyState } from '../../components/common';
 import {
@@ -13,11 +14,25 @@ import { useEngagement } from '../../context/EngagementContext';
 import { useIsDesktop } from '../../hooks/useIsDesktop';
 import { buildHomepageSections, fetchPublishedCatalog, shuffleArray } from '../../services';
 import { buildPersonalizedRows } from '../../utils/recommendations';
-import { ROUTES } from '../../routes/routePaths';
+import { buildMovieDetailsPath, ROUTES } from '../../routes/routePaths';
 
 export default function HomePage() {
+  const navigate = useNavigate();
   const { recordTrailerView, watchedMovieIds, likedIds, watchlistIds } = useEngagement();
   const isDesktop = useIsDesktop();
+
+  // On mobile, ALWAYS open the clean full-page MobileDetailsView (matches Netflix Lupin!) instead of desktop modal
+  const handleSelectTitle = useCallback(
+    (movie) => {
+      if (!movie) return;
+      if (!isDesktop) {
+        navigate(buildMovieDetailsPath(movie.slug));
+        return;
+      }
+      setSelectedTitle(movie);
+    },
+    [isDesktop, navigate]
+  );
   const [titles, setTitles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -152,7 +167,7 @@ export default function HomePage() {
         <MobileHomeView
           heroMovie={sections.heroTitles[0]}
           rows={rows}
-          onSelectMovie={setSelectedTitle}
+          onSelectMovie={handleSelectTitle}
           onPlayTrailer={handlePlayTrailer}
         />
       ) : (

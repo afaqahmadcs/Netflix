@@ -46,12 +46,14 @@ export default function MobileDetailsView({ title, related = [] }) {
     title?.primaryTrailer?.id || title?.trailers?.[0]?.id || null
   );
   const [iframeLoaded, setIframeLoaded] = useState(false);
+  const [synopsisExpanded, setSynopsisExpanded] = useState(false);
   const iframeRef = useRef(null);
   const initialMutedRef = useRef(isMuted);
 
   useEffect(() => {
     setShowFullPlayer(false);
     setIframeLoaded(false);
+    setSynopsisExpanded(false);
     initialMutedRef.current = isMuted;
     setActiveTrailerId(title?.primaryTrailer?.id || title?.trailers?.[0]?.id || null);
     setActiveTab(title?.castProfiles?.length ? 'cast' : 'trailers');
@@ -208,17 +210,17 @@ export default function MobileDetailsView({ title, related = [] }) {
       {/* Info Block (matches Image 3 cleanly) */}
       <div className="space-y-3.5 bg-[#0a0a0a] px-3.5 pt-4">
         <div className="space-y-1.5">
-          <h1 className="font-display text-[1.7rem] font-black leading-tight text-white">
+          <h1 className="font-display text-[1.75rem] font-black leading-[1.08] tracking-tight text-white">
             {title.title}
           </h1>
-          <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-[#bcbcc2]">
-            {title.releaseYear && <span className="tabular-nums">{title.releaseYear}</span>}
+          <div className="flex flex-wrap items-center gap-2 text-[12.5px] font-medium text-[#bcbcc2]">
+            {title.releaseYear && <span className="tabular-nums text-[#e5e5e7]">{title.releaseYear}</span>}
             {title.ageRating && (
-              <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10.5px] font-bold text-white">
+              <span className="rounded-[3px] bg-white/15 px-1.5 py-0.5 text-[10.5px] font-bold leading-none text-white">
                 {title.ageRating}
               </span>
             )}
-            <span>{title.contentTypeLabel}</span>
+            <span>{title.totalSeasons ? `${title.totalSeasons} ${title.totalSeasons === 1 ? 'Season' : 'Seasons'}` : title.contentTypeLabel}</span>
             {title.duration && <span>{title.duration}</span>}
           </div>
         </div>
@@ -255,16 +257,42 @@ export default function MobileDetailsView({ title, related = [] }) {
         </div>
 
         {title.synopsis && (
-          <p className="text-[13.5px] leading-relaxed text-[#e5e5e7]">
-            {title.synopsis}
-          </p>
+          <div className="space-y-1">
+            <p
+              className={cn(
+                'text-[13.5px] leading-[1.5] text-[#e5e5e7]',
+                !synopsisExpanded && 'line-clamp-3'
+              )}
+            >
+              {title.synopsis}
+            </p>
+            {title.synopsis.length > 155 && (
+              <button
+                type="button"
+                onClick={() => setSynopsisExpanded((prev) => !prev)}
+                className="text-[12.5px] font-semibold text-[#bcbcc2] hover:text-white"
+              >
+                {synopsisExpanded ? 'less' : 'more'}
+              </button>
+            )}
+          </div>
         )}
 
-        {castNames.length > 0 && (
-          <p className="text-[12px] text-[#9e9ea6]">
-            <span className="font-semibold text-[#bcbcc2]">Starring: </span>
-            {castNames.join(', ')}
-          </p>
+        {(castNames.length > 0 || title.director) && (
+          <div className="space-y-0.5 text-[12px] leading-snug text-[#9e9ea6]">
+            {castNames.length > 0 && (
+              <p className="line-clamp-1">
+                <span className="font-semibold text-[#bcbcc2]">Starring: </span>
+                {castNames.join(', ')}
+              </p>
+            )}
+            {title.director && (
+              <p className="line-clamp-1">
+                <span className="font-semibold text-[#bcbcc2]">Creator: </span>
+                {title.director}
+              </p>
+            )}
+          </div>
         )}
 
         {/* 4-Icon Action Bar */}
