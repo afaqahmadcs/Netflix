@@ -73,21 +73,48 @@ export function buildYouTubePreviewEmbedUrl(videoId, { muted = true, loop = true
 }
 
 /**
- * Send a player command (mute, unMute, pauseVideo, playVideo) to an active YouTube iframe without reloading it.
+ * Send a player command with optional args (seekTo, setPlaybackRate, etc.) to an active YouTube iframe.
  */
-export function sendYouTubeCommand(iframeEl, func) {
+export function sendYouTubeCommandWithArgs(iframeEl, func, args = []) {
   try {
     iframeEl?.contentWindow?.postMessage(
       JSON.stringify({
         event: 'command',
         func,
-        args: [],
+        args,
       }),
       'https://www.youtube-nocookie.com'
     );
   } catch {
     // Ignore cross-origin messaging errors gracefully
   }
+}
+
+/**
+ * Send a player command (mute, unMute, pauseVideo, playVideo) to an active YouTube iframe without reloading it.
+ */
+export function sendYouTubeCommand(iframeEl, func) {
+  sendYouTubeCommandWithArgs(iframeEl, func, []);
+}
+
+/**
+ * Build a clean chromeless fullscreen embed URL controlled via our custom player bar.
+ */
+export function buildYouTubeFullscreenEmbedUrl(videoId) {
+  const clean = typeof videoId === 'string' ? videoId.trim() : '';
+  if (!isValidYouTubeVideoId(clean)) return null;
+  const params = new URLSearchParams({
+    autoplay: '1',
+    mute: '0',
+    controls: '0',
+    rel: '0',
+    modestbranding: '1',
+    playsinline: '1',
+    iv_load_policy: '3',
+    enablejsapi: '1',
+    origin: typeof window !== 'undefined' ? window.location.origin : '',
+  });
+  return `https://www.youtube-nocookie.com/embed/${clean}?${params.toString()}`;
 }
 
 /**
