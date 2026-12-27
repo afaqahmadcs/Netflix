@@ -16,6 +16,7 @@ import BookingConfirmationPage from '../pages/customer/BookingConfirmationPage';
 import AuthPage from '../pages/customer/AuthPage';
 import MyBookingsPage from '../pages/customer/MyBookingsPage';
 import ProfileSelectionPage from '../pages/customer/ProfileSelectionPage';
+import ManageProfilePage from '../pages/customer/ManageProfilePage';
 import AccountPage from '../pages/customer/AccountPage';
 import HelpCenterPage from '../pages/customer/HelpCenterPage';
 
@@ -36,6 +37,7 @@ export default function AppRoutes() {
   return (
     <Routes>
       <Route path={ROUTES.PROFILES} element={<ProfileSelectionPage />} />
+      <Route path={ROUTES.PROFILE_MANAGE} element={<ManageProfilePage />} />
       <Route path={ROUTES.ACCOUNT} element={<AccountPage />} />
       <Route path={ROUTES.HELP} element={<HelpCenterPage />} />
 

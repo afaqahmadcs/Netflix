@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Lock, Plus, X } from 'lucide-react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { Check, Lock, Pencil, Plus, Shield, X } from 'lucide-react';
+import { Logo } from '../../components/common';
 import ProfileAvatar from '../../components/customer/ProfileAvatar';
 import { useEngagement } from '../../context/EngagementContext';
 import {
@@ -19,11 +20,14 @@ export default function ProfileSelectionPage() {
   const userId = user?.id || '';
 
   const [profiles, setProfiles] = useState(() => getProfiles(userId));
+  const [manageMode, setManageMode] = useState(false);
+
+  // PIN unlock modal
   const [pinTarget, setPinTarget] = useState(null);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
-  // Create Profile modal state
+  // Create Profile modal
   const [createOpen, setCreateOpen] = useState(false);
   const [draft, setDraft] = useState({
     name: '',
@@ -44,6 +48,9 @@ export default function ProfileSelectionPage() {
 
   if (!authReady) return <div className="fixed inset-0 bg-black" />;
   if (!isAuthenticated) return <Navigate to={ROUTES.LOGIN} replace />;
+
+  const anyLocked = profiles.some((p) => p.locked && p.pin);
+  const isEmpty = profiles.length === 0;
 
   const openCreateModal = () => {
     setDraft({
@@ -76,7 +83,11 @@ export default function ProfileSelectionPage() {
     showToast(`Profile "${trimmed}" created.`);
   };
 
-  const enterProfile = (profile) => {
+  const handleCardClick = (profile) => {
+    if (manageMode) {
+      navigate(`/profiles/${profile.id}/manage`);
+      return;
+    }
     if (profile.locked && profile.pin) {
       setPinTarget(profile);
       setPinInput('');
@@ -100,69 +111,124 @@ export default function ProfileSelectionPage() {
     }
   };
 
-  const isEmpty = profiles.length === 0;
-
   return (
-    <main className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-[#141414] px-6 py-10 overflow-y-auto">
-      <section className="w-full max-w-4xl text-center">
-        <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+    <main
+      className="fixed inset-0 z-[70] flex flex-col overflow-y-auto text-white"
+      style={{
+        background:
+          'radial-gradient(ellipse 85% 60% at 50% 0%, rgba(120, 14, 24, 0.72) 0%, rgba(56, 8, 14, 0.6) 40%, rgba(14, 5, 7, 0.96) 76%, #050203 100%)',
+      }}
+    >
+      {/* Top-Left Brand Header */}
+      <header className="flex w-full items-center justify-between px-6 py-6 sm:px-10">
+        <Logo to={ROUTES.HOME} size="md" />
+      </header>
+
+      {/* Center Stage */}
+      <section className="flex flex-1 flex-col items-center justify-center px-6 pb-16 pt-2 text-center">
+        {/* Shield + Profile Lock status indicator (matches screenshots 1 & 2) */}
+        {anyLocked && (
+          <div className="mb-8 flex flex-col items-center gap-2.5">
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-b from-fuchsia-500 via-pink-600 to-rose-700 shadow-[0_0_28px_rgba(236,72,153,0.45)] ring-2 ring-pink-300/50">
+              <Shield size={24} className="text-white" strokeWidth={2.2} />
+            </span>
+            <p className="text-[14.5px] font-medium text-white/95">
+              Profile Lock is currently on.
+            </p>
+          </div>
+        )}
+
+        <h1 className="text-[30px] font-bold tracking-tight text-white sm:text-[42px]">
           {isEmpty ? 'Create your first profile' : "Who's watching?"}
         </h1>
         {isEmpty && (
-          <p className="mx-auto mt-3 max-w-md text-[14.5px] text-[#a1a1aa]">
-            Set up your own profile name, avatar, Kids mode, or add a 4-digit PIN lock before you start browsing.
+          <p className="mx-auto mt-2.5 max-w-md text-[14.5px] text-white/70">
+            Create your own profile with a custom avatar, Kids mode, and optional 4-digit PIN lock.
           </p>
         )}
 
-        <div className="mt-10 flex flex-wrap justify-center gap-6 sm:gap-8">
+        {/* Profile Tiles Row */}
+        <div className="mt-10 flex max-w-5xl flex-wrap items-start justify-center gap-6 sm:gap-8">
           {profiles.map((profile) => (
             <button
               key={profile.id}
               type="button"
-              onClick={() => enterProfile(profile)}
-              className="group flex w-28 flex-col items-center gap-3 text-[#808080] outline-none sm:w-32"
+              onClick={() => handleCardClick(profile)}
+              className="group flex w-28 flex-col items-center gap-3.5 outline-none sm:w-[136px]"
             >
-              <ProfileAvatar
-                presetId={profile.avatarPreset}
-                name={profile.name}
-                className="aspect-square h-auto w-full rounded-md text-[32px] transition-all group-hover:ring-4 group-hover:ring-white sm:text-[38px]"
-              />
-              <span className="flex w-full items-center justify-center gap-1.5 text-sm font-medium group-hover:text-white sm:text-base">
-                <span className="truncate">{profile.name}</span>
+              <div className="relative aspect-square w-full overflow-hidden rounded-[12px] shadow-[0_14px_34px_rgba(0,0,0,0.65)] transition-transform duration-200 group-hover:scale-[1.04] group-focus-visible:ring-4 group-focus-visible:ring-white">
+                <ProfileAvatar
+                  presetId={profile.avatarPreset}
+                  name={profile.name}
+                  className="h-full w-full rounded-[12px] text-[42px] sm:text-[50px]"
+                />
+
+                {/* Manage mode dim + centered pencil overlay (matches screenshot 2) */}
+                {manageMode && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/52 transition-colors group-hover:bg-black/40">
+                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-white/85 bg-black/35 text-white">
+                      <Pencil size={20} strokeWidth={2.2} />
+                    </span>
+                  </div>
+                )}
+
+                {/* Bottom-left subtle Lock badge (matches screenshot 1) */}
+                {!manageMode && profile.locked && profile.pin && (
+                  <span
+                    aria-label="Profile locked"
+                    className="absolute bottom-2.5 left-2.5 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-[2px]"
+                  >
+                    <Lock size={14} strokeWidth={2.4} />
+                  </span>
+                )}
+              </div>
+
+              <span className="w-full truncate text-[15px] font-medium text-[#d4d4d8] transition-colors group-hover:text-white sm:text-[16px]">
+                {profile.name}
               </span>
-              {profile.locked && (
-                <span className="-mt-1 inline-flex items-center gap-1 text-[11px] text-[#a1a1aa] group-hover:text-white">
-                  <Lock size={12} /> Locked
-                </span>
-              )}
             </button>
           ))}
 
+          {/* Add Profile Tile (only while < 5 profiles) */}
           {profiles.length < 5 && (
             <button
               key="add-profile"
               type="button"
               onClick={openCreateModal}
-              className="group flex w-28 flex-col items-center gap-3 text-[#808080] outline-none sm:w-32"
+              className="group flex w-28 flex-col items-center gap-3.5 outline-none sm:w-[136px]"
             >
-              <span className="flex aspect-square w-full items-center justify-center rounded-md border-2 border-dashed border-[#52525b] bg-white/[0.03] text-[#a1a1aa] transition-all group-hover:border-white group-hover:bg-white/10 group-hover:text-white">
+              <span className="flex aspect-square w-full items-center justify-center rounded-[12px] border-2 border-dashed border-white/30 bg-white/[0.04] text-white/70 transition-all duration-200 group-hover:scale-[1.04] group-hover:border-white group-hover:bg-white/10 group-hover:text-white">
                 <Plus size={44} strokeWidth={1.8} />
               </span>
-              <span className="text-sm font-medium group-hover:text-white sm:text-base">
+              <span className="text-[15px] font-medium text-[#d4d4d8] group-hover:text-white sm:text-[16px]">
                 Add Profile
               </span>
             </button>
           )}
         </div>
 
+        {/* Bottom Pill Button: Manage Profiles / Done (matches screenshots 1 & 2) */}
         {!isEmpty && (
-          <div className="mt-12">
-            <Link
-              to={`${ROUTES.ACCOUNT}?tab=profiles`}
-              className="inline-block border border-[#808080] px-7 py-2 text-[14px] font-medium tracking-[0.12em] text-[#808080] uppercase transition-colors hover:border-white hover:text-white"
-            >
-              Manage Profiles
-            </Link>
+          <div className="mt-14">
+            {manageMode ? (
+              <button
+                type="button"
+                onClick={() => setManageMode(false)}
+                className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-2.5 text-[15px] font-semibold text-[#141414] shadow-lg ring-2 ring-white/40 ring-offset-2 ring-offset-[#1a0508] transition-transform hover:scale-[1.03]"
+              >
+                <Check size={17} strokeWidth={2.6} />
+                Done
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setManageMode(true)}
+                className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/[0.08] px-7 py-2.5 text-[15px] font-medium text-white backdrop-blur-sm transition-all hover:border-white/55 hover:bg-white/[0.15]"
+              >
+                <Pencil size={15} strokeWidth={2.2} />
+                Manage Profiles
+              </button>
+            )}
           </div>
         )}
       </section>
@@ -179,7 +245,7 @@ export default function ProfileSelectionPage() {
           <form
             onSubmit={handleCreateSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md rounded-xl border border-white/15 bg-[#1b1b1d] p-6 text-left text-white shadow-2xl"
+            className="relative w-full max-w-md rounded-2xl border border-white/15 bg-[#1b1b1d] p-6 text-left text-white shadow-2xl"
           >
             <button
               type="button"
@@ -192,15 +258,14 @@ export default function ProfileSelectionPage() {
 
             <h2 className="text-[22px] font-bold">Add Profile</h2>
             <p className="mt-1 text-[13px] text-[#a1a1aa]">
-              Create a profile with your preferred avatar and optional PIN lock.
+              Create a profile with your avatar and optional 4-digit PIN lock.
             </p>
 
-            {/* Avatar selector */}
             <div className="mt-5 flex items-center gap-4">
               <ProfileAvatar
                 presetId={draft.avatarPreset}
                 name={draft.name || 'New Profile'}
-                className="h-16 w-16 rounded-lg text-[22px]"
+                className="h-16 w-16 rounded-xl text-[24px]"
               />
               <div className="flex flex-wrap gap-2">
                 {AVATAR_PRESETS.map((preset) => (
@@ -216,14 +281,14 @@ export default function ProfileSelectionPage() {
                       }))
                     }
                     className={cn(
-                      'rounded-md p-0.5 transition-all',
+                      'rounded-lg p-0.5 transition-all',
                       draft.avatarPreset === preset.id
                         ? 'ring-2 ring-white'
                         : 'opacity-65 hover:opacity-100'
                     )}
                     title={preset.label}
                   >
-                    <ProfileAvatar presetId={preset.id} name={preset.label} className="h-9 w-9 rounded-[5px] text-[12px]" />
+                    <ProfileAvatar presetId={preset.id} name={preset.label} className="h-9 w-9 rounded-[6px] text-[12px]" />
                   </button>
                 ))}
               </div>
@@ -240,7 +305,7 @@ export default function ProfileSelectionPage() {
                   maxLength={24}
                   value={draft.name}
                   onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
-                  placeholder="e.g. Afaq"
+                  placeholder="Enter your name"
                   className="w-full rounded-lg border border-white/20 bg-[#111] px-3.5 py-2.5 text-[14px] text-white placeholder:text-[#71717a] focus:border-white focus:outline-none"
                 />
               </div>
@@ -274,7 +339,6 @@ export default function ProfileSelectionPage() {
                 </select>
               </div>
 
-              {/* Optional 4-digit PIN Lock */}
               <div className="rounded-lg border border-white/10 bg-white/[0.04] p-3.5">
                 <label className="flex items-center justify-between gap-3 text-[13.5px] font-medium">
                   <span className="flex items-center gap-2">
@@ -284,9 +348,7 @@ export default function ProfileSelectionPage() {
                   <input
                     type="checkbox"
                     checked={draft.locked}
-                    onChange={(e) =>
-                      setDraft((d) => ({ ...d, locked: e.target.checked }))
-                    }
+                    onChange={(e) => setDraft((d) => ({ ...d, locked: e.target.checked }))}
                     className="h-4 w-4 rounded accent-[#e50914]"
                   />
                 </label>
@@ -342,7 +404,7 @@ export default function ProfileSelectionPage() {
           <form
             onSubmit={handlePinSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm rounded-xl border border-white/15 bg-[#1b1b1d] p-6 text-center text-white shadow-2xl"
+            className="relative w-full max-w-sm rounded-2xl border border-white/15 bg-[#1b1b1d] p-6 text-center text-white shadow-2xl"
           >
             <button
               type="button"
@@ -352,6 +414,9 @@ export default function ProfileSelectionPage() {
             >
               <X size={18} />
             </button>
+            <span className="mx-auto mb-3 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white">
+              <Lock size={20} />
+            </span>
             <p className="text-[12px] uppercase tracking-widest text-[#a1a1aa]">Profile Lock</p>
             <h2 className="mt-1 text-[20px] font-bold">Enter PIN for {pinTarget.name}</h2>
             <input
@@ -362,7 +427,7 @@ export default function ProfileSelectionPage() {
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
               placeholder="••••"
-              className="mt-5 w-40 rounded-lg border border-white/25 bg-[#111] px-4 py-3 text-center text-2xl tracking-[0.45em] text-white focus:border-white focus:outline-none"
+              className="mt-5 w-44 rounded-lg border border-white/25 bg-[#111] px-4 py-3 text-center text-2xl tracking-[0.45em] text-white focus:border-white focus:outline-none"
             />
             {pinError && <p className="mt-3 text-[13px] text-[#f87171]">{pinError}</p>}
             <button
