@@ -36,6 +36,7 @@ import {
   LANGUAGES,
   MATURITY_LEVELS,
   clearSelectedProfile,
+  createProfile,
   getActiveProfileObject,
   getProfiles,
   getViewerPrefs,
@@ -169,8 +170,9 @@ export default function AccountPage() {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const [profiles, setProfiles] = useState(() => getProfiles());
-  const [activeProfile, setActiveProfile] = useState(() => getActiveProfileObject());
+  const userId = user?.id || '';
+  const [profiles, setProfiles] = useState(() => getProfiles(userId));
+  const [activeProfile, setActiveProfile] = useState(() => getActiveProfileObject(userId));
   const [prefs, setPrefs] = useState(() => getViewerPrefs());
 
   const [profileRecord, setProfileRecord] = useState(null);
@@ -201,12 +203,13 @@ export default function AccountPage() {
 
   useEffect(() => {
     const sync = () => {
-      setProfiles(getProfiles());
-      setActiveProfile(getActiveProfileObject());
+      setProfiles(getProfiles(userId));
+      setActiveProfile(getActiveProfileObject(userId));
     };
+    sync();
     window.addEventListener('netflix:profiles-updated', sync);
     return () => window.removeEventListener('netflix:profiles-updated', sync);
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     if (!supabase || !user?.id) return;
@@ -247,7 +250,7 @@ export default function AccountPage() {
 
   const handleSignOut = async () => {
     await signOut();
-    clearSelectedProfile();
+    clearSelectedProfile(userId);
     navigate(ROUTES.LOGIN, { replace: true });
   };
 
@@ -260,7 +263,7 @@ export default function AccountPage() {
       showToast(error.message || 'Unable to sign out all devices.', { tone: 'error' });
       return;
     }
-    clearSelectedProfile();
+    clearSelectedProfile(userId);
     showToast('Signed out of all active devices.');
     navigate(ROUTES.LOGIN, { replace: true });
   };
@@ -353,36 +356,70 @@ export default function AccountPage() {
     setModal('edit-profile');
   };
 
+  const openNewProfileModal = () => {
+    setEditingProfile({
+      id: '',
+      isNew: true,
+      name: '',
+      avatarPreset: AVATAR_PRESETS[profiles.length % AVATAR_PRESETS.length].id,
+      isKids: false,
+      maturity: '18+',
+      language: 'English',
+      autoplayNext: true,
+      autoplayPreviews: true,
+      subtitles: false,
+      locked: false,
+      pin: '',
+    });
+    setModal('edit-profile');
+  };
+
   const handleSaveProfileEditor = (e) => {
     e.preventDefault();
     if (!editingProfile?.name?.trim()) return;
-    const updated = updateProfile(editingProfile.id, {
-      name: editingProfile.name.trim(),
-      avatarPreset: editingProfile.avatarPreset,
-      isKids: editingProfile.isKids,
-      maturity: editingProfile.isKids ? '7+' : editingProfile.maturity,
-      language: editingProfile.language,
-      autoplayNext: editingProfile.autoplayNext,
-      autoplayPreviews: editingProfile.autoplayPreviews,
-      subtitles: editingProfile.subtitles,
-      locked: Boolean(editingProfile.pin && editingProfile.pin.length === 4 && editingProfile.locked),
-      pin: editingProfile.locked ? (editingProfile.pin || '').replace(/\D/g, '').slice(0, 4) : '',
-    });
+    const pinDigits = (editingProfile.pin || '').replace(/\D/g, '').slice(0, 4);
+    const isLocked = Boolean(editingProfile.locked && pinDigits.length === 4);
+
+    if (editingProfile.isNew) {
+      const updated = createProfile({ ...editingProfile, locked: isLocked, pin: pinDigits }, userId);
+      setProfiles(updated);
+      setActiveProfile(getActiveProfileObject(userId));
+      setModal(null);
+      showToast('Profile created.');
+      return;
+    }
+
+    const updated = updateProfile(
+      editingProfile.id,
+      {
+        name: editingProfile.name.trim(),
+        avatarPreset: editingProfile.avatarPreset,
+        isKids: editingProfile.isKids,
+        maturity: editingProfile.isKids ? '7+' : editingProfile.maturity,
+        language: editingProfile.language,
+        autoplayNext: editingProfile.autoplayNext,
+        autoplayPreviews: editingProfile.autoplayPreviews,
+        subtitles: editingProfile.subtitles,
+        locked: isLocked,
+        pin: isLocked ? pinDigits : '',
+      },
+      userId
+    );
     setProfiles(updated);
-    setActiveProfile(getActiveProfileObject());
+    setActiveProfile(getActiveProfileObject(userId));
     setModal(null);
     showToast('Profile settings saved.');
   };
 
   const handleDeleteProfile = (profileId) => {
-    if (profiles.length <= 1) return;
     const next = profiles.filter((p) => p.id !== profileId);
-    saveProfiles(next);
-    if (activeProfile.id === profileId) {
-      setSelectedProfile(next[0].id);
+    saveProfiles(next, userId);
+    if (activeProfile?.id === profileId) {
+      if (next[0]) setSelectedProfile(next[0].id, userId);
+      else clearSelectedProfile(userId);
     }
     setProfiles(next);
-    setActiveProfile(getActiveProfileObject());
+    setActiveProfile(getActiveProfileObject(userId));
     setModal(null);
     showToast('Profile removed.');
   };
@@ -406,8 +443,8 @@ export default function AccountPage() {
               className="flex items-center gap-1.5 rounded-md p-1 transition-colors hover:bg-black/5"
             >
               <ProfileAvatar
-                presetId={activeProfile.avatarPreset}
-                name={activeProfile.name}
+                presetId={activeProfile?.avatarPreset || 'smile-blue'}
+                name={activeProfile?.name || user?.email || 'Account'}
                 className="h-8 w-8 rounded-[5px]"
               />
               <ChevronDown size={15} className="text-[#4a4a4a]" />
@@ -814,7 +851,7 @@ export default function AccountPage() {
                     icon={ShieldAlert}
                     title="Adjust parental controls"
                     subtitle="Set maturity ratings & optional 4-digit profile lock PIN"
-                    onClick={() => openProfileEditor(activeProfile)}
+                    onClick={() => (activeProfile ? openProfileEditor(activeProfile) : openNewProfileModal())}
                   />
                   <MenuRow
                     icon={Smile}
@@ -826,65 +863,53 @@ export default function AccountPage() {
 
                 <h2 className="mt-8 text-[15px] font-medium text-[#3f3f46]">Profile Settings</h2>
                 <div className="mt-3 divide-y divide-black/10 overflow-hidden rounded-xl border border-black/15 bg-white shadow-sm">
-                  {profiles.map((profile) => {
-                    const isCurrent = profile.id === activeProfile.id;
-                    return (
-                      <button
-                        key={profile.id}
-                        type="button"
-                        onClick={() => openProfileEditor(profile)}
-                        className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-[#f5f5f5]"
-                      >
-                        <div className="flex min-w-0 items-center gap-3.5">
-                          <ProfileAvatar
-                            presetId={profile.avatarPreset}
-                            name={profile.name}
-                            className="h-10 w-10 rounded-[6px]"
-                          />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="truncate text-[15px] font-bold text-[#141414]">
-                                {profile.name}
-                              </span>
-                              {profile.locked && <Lock size={13} className="text-[#555]" />}
+                  {profiles.length === 0 ? (
+                    <div className="p-6 text-center text-[14px] text-[#555]">
+                      No profiles created yet. Click <strong>Add Profile</strong> below to create your first profile and optionally add a 4-digit lock PIN.
+                    </div>
+                  ) : (
+                    profiles.map((profile) => {
+                      const isCurrent = activeProfile && profile.id === activeProfile.id;
+                      return (
+                        <button
+                          key={profile.id}
+                          type="button"
+                          onClick={() => openProfileEditor(profile)}
+                          className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-[#f5f5f5]"
+                        >
+                          <div className="flex min-w-0 items-center gap-3.5">
+                            <ProfileAvatar
+                              presetId={profile.avatarPreset}
+                              name={profile.name}
+                              className="h-10 w-10 rounded-[6px]"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="truncate text-[15px] font-bold text-[#141414]">
+                                  {profile.name}
+                                </span>
+                                {profile.locked && <Lock size={13} className="text-[#555]" />}
+                              </div>
+                              <p className="text-[12.5px] text-[#6b7280]">
+                                {profile.maturity} · {profile.language}
+                                {profile.isKids ? ' · Kids' : ''}
+                              </p>
                             </div>
-                            <p className="text-[12.5px] text-[#6b7280]">
-                              {profile.maturity} · {profile.language}
-                              {profile.isKids ? ' · Kids' : ''}
-                            </p>
                           </div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2.5">
-                          {isCurrent && <PillBadge tone="blue">Now Watching</PillBadge>}
-                          <ChevronRight size={18} className="text-[#4a4a4a]" />
-                        </div>
-                      </button>
-                    );
-                  })}
+                          <div className="flex shrink-0 items-center gap-2.5">
+                            {isCurrent && <PillBadge tone="blue">Now Watching</PillBadge>}
+                            <ChevronRight size={18} className="text-[#4a4a4a]" />
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
 
                 {profiles.length < 5 && (
                   <button
                     type="button"
-                    onClick={() => {
-                      const newId = `profile-${Date.now()}`;
-                      const nextProfile = {
-                        id: newId,
-                        name: `Profile ${profiles.length + 1}`,
-                        avatarPreset: AVATAR_PRESETS[profiles.length % AVATAR_PRESETS.length].id,
-                        isKids: false,
-                        maturity: '16+',
-                        language: 'English',
-                        autoplayNext: true,
-                        autoplayPreviews: true,
-                        subtitles: false,
-                        locked: false,
-                        pin: '',
-                      };
-                      const next = saveProfiles([...profiles, nextProfile]);
-                      setProfiles(next);
-                      openProfileEditor(nextProfile);
-                    }}
+                    onClick={openNewProfileModal}
                     className="mt-4 inline-flex items-center gap-2 rounded-lg border border-black/15 bg-white px-4 py-2.5 text-[14px] font-semibold text-[#141414] shadow-sm transition-colors hover:bg-black/5"
                   >
                     <UserPlus size={16} />
@@ -1027,7 +1052,10 @@ export default function AccountPage() {
       )}
 
       {modal === 'edit-profile' && editingProfile && (
-        <LightModal title={`Edit Profile: ${editingProfile.name}`} onClose={() => setModal(null)}>
+        <LightModal
+          title={editingProfile.isNew ? 'Add Profile' : `Edit Profile: ${editingProfile.name}`}
+          onClose={() => setModal(null)}
+        >
           <form onSubmit={handleSaveProfileEditor} className="space-y-4">
             <div className="flex items-center gap-4">
               <ProfileAvatar
@@ -1163,7 +1191,7 @@ export default function AccountPage() {
             </div>
 
             <div className="flex items-center justify-between gap-2 pt-2">
-              {profiles.length > 1 ? (
+              {!editingProfile.isNew && profiles.length > 0 ? (
                 <button
                   type="button"
                   onClick={() => handleDeleteProfile(editingProfile.id)}
@@ -1187,7 +1215,7 @@ export default function AccountPage() {
                   type="submit"
                   className="rounded-lg bg-[#e50914] px-5 py-2 text-[14px] font-semibold text-white hover:bg-[#c11119]"
                 >
-                  Save Profile
+                  {editingProfile.isNew ? 'Create Profile' : 'Save Profile'}
                 </button>
               </div>
             </div>

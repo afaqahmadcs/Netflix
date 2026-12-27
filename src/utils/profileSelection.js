@@ -1,5 +1,5 @@
 const PROFILE_KEY = 'netflix:selected-profile';
-const PROFILES_LIST_KEY = 'netflix:viewer-profiles';
+const PROFILES_LIST_PREFIX = 'netflix:viewer-profiles';
 const PREFS_KEY = 'netflix:viewer-prefs';
 
 export const MATURITY_LEVELS = [
@@ -19,74 +19,6 @@ export const AVATAR_PRESETS = [
   { id: 'kids', label: 'Kids', bg: 'linear-gradient(135deg, #f43f5e 0%, #f59e0b 38%, #22c55e 70%, #3b82f6 100%)', kind: 'kids' },
 ];
 
-export const DEFAULT_PROFILES = [
-  {
-    id: 'profile-1',
-    name: 'Viewer 1',
-    avatarPreset: 'smile-blue',
-    isKids: false,
-    maturity: '18+',
-    language: 'English',
-    autoplayNext: true,
-    autoplayPreviews: true,
-    subtitles: true,
-    locked: false,
-    pin: '',
-  },
-  {
-    id: 'profile-2',
-    name: 'Viewer 2',
-    avatarPreset: 'zainab',
-    isKids: false,
-    maturity: '16+',
-    language: 'English',
-    autoplayNext: true,
-    autoplayPreviews: true,
-    subtitles: false,
-    locked: false,
-    pin: '',
-  },
-  {
-    id: 'profile-3',
-    name: 'Viewer 3',
-    avatarPreset: 'smile-red',
-    isKids: false,
-    maturity: '18+',
-    language: 'English',
-    autoplayNext: true,
-    autoplayPreviews: true,
-    subtitles: false,
-    locked: false,
-    pin: '',
-  },
-  {
-    id: 'profile-4',
-    name: 'Viewer 4',
-    avatarPreset: 'tariq',
-    isKids: false,
-    maturity: '16+',
-    language: 'Urdu',
-    autoplayNext: true,
-    autoplayPreviews: false,
-    subtitles: true,
-    locked: false,
-    pin: '',
-  },
-  {
-    id: 'profile-kids',
-    name: 'Kids',
-    avatarPreset: 'kids',
-    isKids: true,
-    maturity: '7+',
-    language: 'English',
-    autoplayNext: true,
-    autoplayPreviews: true,
-    subtitles: false,
-    locked: false,
-    pin: '',
-  },
-];
-
 export const DEFAULT_VIEWER_PREFS = {
   profileTransferEnabled: false,
   featureTestingEnabled: true,
@@ -94,52 +26,73 @@ export const DEFAULT_VIEWER_PREFS = {
   interfaceLanguage: 'English',
 };
 
-export function getSelectedProfile() {
+function profilesKey(userId) {
+  return userId ? `${PROFILES_LIST_PREFIX}:${userId}` : `${PROFILES_LIST_PREFIX}:guest`;
+}
+
+function selectedKey(userId) {
+  return userId ? `${PROFILE_KEY}:${userId}` : PROFILE_KEY;
+}
+
+export function getSelectedProfile(userId) {
   try {
-    return window.sessionStorage.getItem(PROFILE_KEY) || '';
+    return window.sessionStorage.getItem(selectedKey(userId)) || window.sessionStorage.getItem(PROFILE_KEY) || '';
   } catch {
     return '';
   }
 }
 
-export function setSelectedProfile(profileId) {
+export function setSelectedProfile(profileId, userId) {
   try {
     window.sessionStorage.setItem(PROFILE_KEY, profileId);
+    if (userId) {
+      window.sessionStorage.setItem(selectedKey(userId), profileId);
+    }
     window.dispatchEvent(new CustomEvent('netflix:profiles-updated'));
   } catch {
-    // The app can continue without persisted profile state.
+    // Continue safely without persisted profile state.
   }
 }
 
-export function clearSelectedProfile() {
+export function clearSelectedProfile(userId) {
   try {
     window.sessionStorage.removeItem(PROFILE_KEY);
+    if (userId) {
+      window.sessionStorage.removeItem(selectedKey(userId));
+    }
     window.dispatchEvent(new CustomEvent('netflix:profiles-updated'));
   } catch {
-    // The app can continue even if sessionStorage is unavailable.
+    // Continue even if sessionStorage is unavailable.
   }
 }
 
-export function hasSelectedProfile() {
-  return Boolean(getSelectedProfile());
+export function hasSelectedProfile(userId) {
+  const id = getSelectedProfile(userId);
+  if (!id) return false;
+  if (!userId) return true;
+  const list = getProfiles(userId);
+  return list.some((p) => p.id === id);
 }
 
-export function getProfiles() {
+/**
+ * Returns ONLY profiles created by this user (empty array on first login).
+ */
+export function getProfiles(userId) {
   try {
-    const raw = window.localStorage.getItem(PROFILES_LIST_KEY);
-    if (!raw) return DEFAULT_PROFILES;
+    const raw = window.localStorage.getItem(profilesKey(userId));
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_PROFILES;
+    if (!Array.isArray(parsed)) return [];
     return parsed.slice(0, 5);
   } catch {
-    return DEFAULT_PROFILES;
+    return [];
   }
 }
 
-export function saveProfiles(profiles) {
-  const safe = Array.isArray(profiles) && profiles.length > 0 ? profiles.slice(0, 5) : DEFAULT_PROFILES;
+export function saveProfiles(profiles, userId) {
+  const safe = Array.isArray(profiles) ? profiles.slice(0, 5) : [];
   try {
-    window.localStorage.setItem(PROFILES_LIST_KEY, JSON.stringify(safe));
+    window.localStorage.setItem(profilesKey(userId), JSON.stringify(safe));
     window.dispatchEvent(new CustomEvent('netflix:profiles-updated'));
   } catch {
     // Ignore storage quota errors cleanly.
@@ -147,15 +100,37 @@ export function saveProfiles(profiles) {
   return safe;
 }
 
-export function updateProfile(profileId, patch) {
-  const current = getProfiles();
-  const next = current.map((p) => (p.id === profileId ? { ...p, ...patch } : p));
-  return saveProfiles(next);
+export function createProfile(profileData, userId) {
+  const current = getProfiles(userId);
+  if (current.length >= 5) return current;
+  const pinDigits = String(profileData.pin || '').replace(/\D/g, '').slice(0, 4);
+  const locked = Boolean(profileData.locked && pinDigits.length === 4);
+  const entry = {
+    id: `profile-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    name: String(profileData.name || '').trim().slice(0, 24) || `Profile ${current.length + 1}`,
+    avatarPreset: profileData.avatarPreset || AVATAR_PRESETS[current.length % AVATAR_PRESETS.length].id,
+    isKids: Boolean(profileData.isKids),
+    maturity: profileData.isKids ? '7+' : (profileData.maturity || '18+'),
+    language: profileData.language || 'English',
+    autoplayNext: profileData.autoplayNext !== false,
+    autoplayPreviews: profileData.autoplayPreviews !== false,
+    subtitles: Boolean(profileData.subtitles),
+    locked,
+    pin: locked ? pinDigits : '',
+  };
+  return saveProfiles([...current, entry], userId);
 }
 
-export function getActiveProfileObject() {
-  const id = getSelectedProfile();
-  const profiles = getProfiles();
+export function updateProfile(profileId, patch, userId) {
+  const current = getProfiles(userId);
+  const next = current.map((p) => (p.id === profileId ? { ...p, ...patch } : p));
+  return saveProfiles(next, userId);
+}
+
+export function getActiveProfileObject(userId) {
+  const profiles = getProfiles(userId);
+  if (profiles.length === 0) return null;
+  const id = getSelectedProfile(userId);
   return profiles.find((p) => p.id === id) || profiles[0];
 }
 

@@ -81,17 +81,19 @@ export default function CustomerLayout() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const { user, isAuthenticated, isAdmin, adminChecked, showToast } = useEngagement();
-  const [profiles, setProfiles] = useState(() => getProfiles());
-  const [activeProfile, setActiveProfile] = useState(() => getActiveProfileObject());
+  const userId = user?.id || '';
+  const [profiles, setProfiles] = useState(() => getProfiles(userId));
+  const [activeProfile, setActiveProfile] = useState(() => getActiveProfileObject(userId));
 
   useEffect(() => {
     const syncProfiles = () => {
-      setProfiles(getProfiles());
-      setActiveProfile(getActiveProfileObject());
+      setProfiles(getProfiles(userId));
+      setActiveProfile(getActiveProfileObject(userId));
     };
+    syncProfiles();
     window.addEventListener('netflix:profiles-updated', syncProfiles);
     return () => window.removeEventListener('netflix:profiles-updated', syncProfiles);
-  }, []);
+  }, [userId]);
 
   const isNavActive = (to) => {
     if (to === ROUTES.HOME) return pathname === ROUTES.HOME;
@@ -331,8 +333,8 @@ export default function CustomerLayout() {
                 className="group flex items-center gap-1.5 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
                 <ProfileAvatar
-                  presetId={activeProfile.avatarPreset}
-                  name={activeProfile.name}
+                  presetId={activeProfile?.avatarPreset || 'smile-blue'}
+                  name={activeProfile?.name || user?.email || 'Account'}
                   className="h-8 w-8 rounded-[6px] ring-1 ring-white/20 transition-all group-hover:ring-white/60"
                 />
                 <ChevronDown
@@ -350,19 +352,19 @@ export default function CustomerLayout() {
                   {isAuthenticated && (
                     <div className="space-y-0.5 pb-1">
                       {profiles
-                        .filter((p) => p.id !== activeProfile.id)
+                        .filter((p) => p.id !== activeProfile?.id)
                         .map((p) => (
                           <button
                             key={p.id}
                             type="button"
                             onClick={() => {
                               if (p.locked && p.pin) {
-                                clearSelectedProfile();
+                                clearSelectedProfile(userId);
                                 setProfileOpen(false);
                                 navigate(ROUTES.PROFILES);
                                 return;
                               }
-                              setSelectedProfile(p.id);
+                              setSelectedProfile(p.id, userId);
                               setActiveProfile(p);
                               setProfileOpen(false);
                               showToast(`Switched to ${p.name}`);
