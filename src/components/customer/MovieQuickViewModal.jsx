@@ -13,12 +13,11 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { Badge } from '../common';
 import { useEngagement } from '../../context/EngagementContext';
 import { useActivePreview, usePreviewSound } from '../../hooks/usePreviewSound';
 import { fetchRelatedTitles } from '../../services';
 import { buildMovieDetailsPath } from '../../routes/routePaths';
-import { EMBED_STATUS_META, cn, formatTrailerType } from '../../utils/formatters';
+import { cn } from '../../utils/formatters';
 import {
   buildYouTubePreviewEmbedUrl,
   sendYouTubeCommand,
@@ -535,7 +534,6 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
             {trailers.length > 0 ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
                 {trailers.map((t) => {
-                  const statusMeta = EMBED_STATUS_META[t.embedStatus] || EMBED_STATUS_META.unverified;
                   const isActive = showFullPlayer && activeTrailer?.id === t.id;
                   return (
                     <button
@@ -562,17 +560,9 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
                           </span>
                         </div>
                       </div>
-                      <div className="space-y-1">
-                        <p className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-[#f0f0f2] group-hover/tr:text-white">
-                          {t.title}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] text-[#a1a1aa]">
-                            {formatTrailerType(t.trailerType)}
-                          </span>
-                          <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
-                        </div>
-                      </div>
+                      <p className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-[#f0f0f2] group-hover/tr:text-white">
+                        {t.title}
+                      </p>
                     </button>
                   );
                 })}
@@ -583,66 +573,6 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
                 <span>No YouTube trailer is currently linked to {currentMovie.title}.</span>
               </div>
             )}
-          </section>
-
-          {/* About <Title> Section (exact bottom typography of Top Gun screenshot) */}
-          <section className="space-y-2 border-t border-white/15 pt-6">
-            <h3 className="text-[22px] font-normal text-white">
-              About <strong className="font-bold">{currentMovie.title}</strong>
-            </h3>
-
-            <div className="space-y-1.5 pt-1 text-[13.5px] leading-relaxed">
-              {currentMovie.director && (
-                <p>
-                  <span className="text-[#7e7e84]">Director: </span>
-                  <span className="text-[#e5e5e7]">{currentMovie.director}</span>
-                </p>
-              )}
-              {castList.length > 0 && (
-                <p>
-                  <span className="text-[#7e7e84]">Cast: </span>
-                  <span className="text-[#e5e5e7]">{castList.join(', ')}</span>
-                </p>
-              )}
-              <p>
-                <span className="text-[#7e7e84]">Category: </span>
-                <span className="text-[#e5e5e7]">{currentMovie.contentTypeLabel}</span>
-              </p>
-              {currentMovie.industry?.name && (
-                <p>
-                  <span className="text-[#7e7e84]">Industry: </span>
-                  <span className="text-[#e5e5e7]">{currentMovie.industry.name}</span>
-                </p>
-              )}
-              {currentMovie.genres?.length > 0 && (
-                <p>
-                  <span className="text-[#7e7e84]">Genres: </span>
-                  <span className="text-[#e5e5e7]">
-                    {currentMovie.genres.map((g) => g.name).join(', ')}
-                  </span>
-                </p>
-              )}
-              {currentMovie.language && (
-                <p>
-                  <span className="text-[#7e7e84]">Audio Language: </span>
-                  <span className="text-[#e5e5e7]">
-                    {currentMovie.language}
-                    {currentMovie.country ? ` (${currentMovie.country})` : ''}
-                  </span>
-                </p>
-              )}
-              {currentMovie.ageRating && (
-                <p className="flex flex-wrap items-center gap-2 pt-0.5">
-                  <span className="text-[#7e7e84]">Maturity Rating: </span>
-                  <span className="rounded-[3px] border border-white/35 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white">
-                    {currentMovie.ageRating}
-                  </span>
-                  {currentMovie.maturityNotes && (
-                    <span className="text-[#e5e5e7]">{currentMovie.maturityNotes}</span>
-                  )}
-                </p>
-              )}
-            </div>
           </section>
         </div>
       </div>
