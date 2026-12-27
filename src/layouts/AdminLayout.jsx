@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
-  Building2,
-  CalendarClock,
+  Clapperboard,
   ExternalLink,
   Film,
   LayoutDashboard,
   LogOut,
   Menu,
+  Plus,
   Settings,
-  Ticket,
+  ShieldCheck,
+  Tv,
   Users,
   X,
 } from 'lucide-react';
@@ -18,20 +19,35 @@ import { useEngagement } from '../context/EngagementContext';
 import { ROUTES } from '../routes/routePaths';
 import { cn } from '../utils/formatters';
 
-const ADMIN_NAV = [
-  { label: 'Dashboard', to: ROUTES.ADMIN_DASHBOARD, icon: LayoutDashboard, end: true },
-  { label: 'Movies', to: ROUTES.ADMIN_MOVIES, icon: Film },
-  { label: 'Cinemas', to: ROUTES.ADMIN_CINEMAS, icon: Building2 },
-  { label: 'Showtimes', to: ROUTES.ADMIN_SHOWTIMES, icon: CalendarClock },
-  { label: 'Bookings', to: ROUTES.ADMIN_BOOKINGS, icon: Ticket },
-  { label: 'Customers', to: ROUTES.ADMIN_CUSTOMERS, icon: Users },
-  { label: 'Settings', to: ROUTES.ADMIN_SETTINGS, icon: Settings, badge: 'Soon' },
+const NAV_GROUPS = [
+  {
+    heading: 'Overview',
+    items: [
+      { label: 'Dashboard', to: ROUTES.ADMIN_DASHBOARD, icon: LayoutDashboard, end: true },
+    ],
+  },
+  {
+    heading: 'Catalog',
+    items: [
+      { label: 'Movies & Titles', to: ROUTES.ADMIN_MOVIES, icon: Film, end: true },
+      { label: 'Add New Title', to: ROUTES.ADMIN_MOVIE_NEW, icon: Plus },
+      { label: 'Series & Shows', to: `${ROUTES.ADMIN_MOVIES}?type=web_series`, icon: Tv, badge: 'Next' },
+      { label: 'Trailers', to: ROUTES.ADMIN_MOVIES, icon: Clapperboard, badge: 'Next', inactiveHint: true },
+    ],
+  },
+  {
+    heading: 'Platform',
+    items: [
+      { label: 'Users', to: ROUTES.ADMIN_CUSTOMERS, icon: Users },
+      { label: 'Settings', to: ROUTES.ADMIN_SETTINGS, icon: Settings, badge: 'Soon' },
+    ],
+  },
 ];
 
 export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
-  const { signOut } = useEngagement();
+  const { user, signOut } = useEngagement();
 
   const handleSignOut = async () => {
     setSidebarOpen(false);
@@ -40,62 +56,104 @@ export default function AdminLayout() {
   };
 
   const SidebarContent = (
-    <div className="flex h-full flex-col bg-surface-secondary">
-      <div className="flex h-16 items-center justify-between border-b border-outline px-5">
+    <div className="flex h-full flex-col bg-[#070B0C]">
+      {/* Brand Header */}
+      <div className="flex h-[72px] items-center justify-between border-b border-white/[0.06] px-5">
         <Logo to={ROUTES.ADMIN_DASHBOARD} size="sm" showAdminTag />
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
           aria-label="Close sidebar"
-          className="rounded p-1 text-muted hover:bg-surface-elevated hover:text-white lg:hidden"
+          className="rounded-lg p-1.5 text-[#a1a1aa] hover:bg-white/10 hover:text-white lg:hidden"
         >
           <X size={18} />
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-        {ADMIN_NAV.map(({ label, to, icon: Icon, end, badge }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            onClick={() => setSidebarOpen(false)}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center justify-between rounded px-3 py-2.5 text-label-md transition-colors duration-state-change',
-                isActive
-                  ? 'bg-primary text-white shadow-sm'
-                  : 'text-on-surface-secondary hover:bg-surface-elevated hover:text-white'
-              )
-            }
-          >
-            <span className="flex items-center gap-3">
-              <Icon size={18} />
-              {label}
-            </span>
-            {badge && (
-              <span className="rounded-sm bg-white/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted">
-                {badge}
-              </span>
-            )}
-          </NavLink>
+      {/* Grouped Navigation */}
+      <nav aria-label="Admin navigation" className="no-scrollbar flex-1 space-y-6 overflow-y-auto px-3 py-5">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.heading} className="space-y-1.5">
+            <p className="px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-[#71717a]">
+              {group.heading}
+            </p>
+            <div className="space-y-1">
+              {group.items.map(({ label, to, icon: Icon, end, badge, inactiveHint }) => (
+                <NavLink
+                  key={label}
+                  to={to}
+                  end={end}
+                  onClick={() => setSidebarOpen(false)}
+                  className={({ isActive }) =>
+                    cn(
+                      'group relative flex items-center justify-between rounded-lg px-3 py-2.5 text-[13.5px] font-medium transition-all duration-150',
+                      isActive && !inactiveHint
+                        ? 'bg-[#E50914]/15 font-semibold text-white ring-1 ring-[#E50914]/35'
+                        : 'text-[#bcbcc2] hover:bg-white/[0.07] hover:text-white'
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {isActive && !inactiveHint && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute bottom-2 left-0 top-2 w-[3px] rounded-full bg-[#E50914]"
+                        />
+                      )}
+                      <span className="flex items-center gap-3">
+                        <Icon
+                          size={17}
+                          className={cn(
+                            isActive && !inactiveHint
+                              ? 'text-[#E50914]'
+                              : 'text-[#8e8e93] transition-colors group-hover:text-white'
+                          )}
+                        />
+                        {label}
+                      </span>
+                      {badge && (
+                        <span className="rounded bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#9e9ea6]">
+                          {badge}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          </div>
         ))}
       </nav>
 
-      <div className="border-t border-outline p-3 space-y-1">
+      {/* Admin Footer */}
+      <div className="space-y-2 border-t border-white/[0.06] p-3">
+        <div className="flex items-center gap-2.5 rounded-lg bg-white/[0.04] px-3 py-2.5">
+          <div className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#E50914]/20 text-[#E50914]">
+            <ShieldCheck size={16} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[12px] font-semibold text-white">
+              {user?.email || 'Administrator'}
+            </p>
+            <p className="text-[10.5px] text-emerald-400">Verified Admin</p>
+          </div>
+        </div>
+
         <Link
           to={ROUTES.HOME}
-          className="flex items-center gap-3 rounded px-3 py-2 text-label-md text-on-surface-secondary transition-colors hover:bg-surface-elevated hover:text-white"
+          className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium text-[#bcbcc2] transition-colors hover:bg-white/[0.07] hover:text-white"
         >
-          <ExternalLink size={16} />
-          Customer Site
+          <ExternalLink size={15} />
+          View Storefront
         </Link>
+
         <button
           type="button"
           onClick={handleSignOut}
-          className="flex w-full items-center gap-3 rounded px-3 py-2 text-left text-label-md text-on-surface-secondary transition-colors hover:bg-surface-elevated hover:text-white"
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-[#bcbcc2] transition-colors hover:bg-red-500/15 hover:text-red-300"
         >
-          <LogOut size={16} />
+          <LogOut size={15} />
           Sign Out
         </button>
       </div>
@@ -103,9 +161,9 @@ export default function AdminLayout() {
   );
 
   return (
-    <div className="flex min-h-screen bg-surface text-on-surface">
+    <div className="flex min-h-screen bg-[#141414] text-white">
       {/* Desktop Fixed Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-outline lg:block">
+      <aside className="hidden w-[256px] shrink-0 border-r border-white/[0.06] lg:block">
         <div className="sticky top-0 h-screen">{SidebarContent}</div>
       </aside>
 
@@ -113,38 +171,49 @@ export default function AdminLayout() {
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm"
             onClick={() => setSidebarOpen(false)}
           />
-          <aside className="relative z-10 w-64 border-r border-outline">{SidebarContent}</aside>
+          <aside className="relative z-10 w-[256px] border-r border-white/[0.08]">
+            {SidebarContent}
+          </aside>
         </div>
       )}
 
       {/* Main Admin Workspace */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-outline bg-surface-secondary/95 px-4 backdrop-blur-md sm:px-6">
+        <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-3 border-b border-white/[0.06] bg-[#070B0C]/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open sidebar"
-              className="rounded p-1.5 text-on-surface-secondary hover:bg-surface-elevated hover:text-white lg:hidden"
+              className="rounded-lg p-1.5 text-[#d4d4d8] hover:bg-white/10 hover:text-white lg:hidden"
             >
               <Menu size={20} />
             </button>
-            <span className="text-label-md font-semibold text-on-surface-secondary">
-              Netflix Administration
+            <span className="text-[14px] font-semibold tracking-tight text-[#e5e5e7]">
+              Admin Studio
+            </span>
+            <span className="hidden items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 sm:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              Supabase Live
             </span>
           </div>
-          <div className="flex items-center gap-3 text-label-sm">
-            <span className="hidden rounded border border-outline bg-surface-card px-2.5 py-1 text-muted sm:inline-block">
-              Currency: PKR (Rs)
-            </span>
+
+          <div className="flex items-center gap-2.5">
+            <Link
+              to={ROUTES.ADMIN_MOVIE_NEW}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#E50914] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#f6121d]"
+            >
+              <Plus size={15} strokeWidth={2.5} />
+              <span className="hidden sm:inline">Add Title</span>
+            </Link>
             <Link
               to={ROUTES.HOME}
-              className="inline-flex items-center gap-1.5 rounded border border-outline bg-surface-card px-3 py-1.5 text-on-surface transition-colors hover:border-primary"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3.5 text-[12.5px] font-medium text-[#e5e5e7] transition-colors hover:border-white/35 hover:text-white"
             >
-              View Storefront
+              <span className="hidden sm:inline">Storefront</span>
               <ExternalLink size={13} />
             </Link>
           </div>
