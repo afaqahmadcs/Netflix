@@ -58,16 +58,27 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
   const overlayRef = useRef(null);
   const heroBoxRef = useRef(null);
   const heroIframeRef = useRef(null);
+  const fullscreenContainerRef = useRef(null);
   const initialMutedRef = useRef(isMuted);
 
   useEffect(() => {
     setCurrentMovie(movie);
   }, [movie]);
 
+  const closeFullscreenPlayer = () => {
+    setShowFullPlayer(false);
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  };
+
   useEffect(() => {
     if (!currentMovie) return undefined;
     const handleKey = (e) => {
-      if (e.key === 'Escape') onClose?.();
+      if (e.key === 'Escape') {
+        if (showFullPlayer) closeFullscreenPlayer();
+        else onClose?.();
+      }
     };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -76,7 +87,7 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKey);
     };
-  }, [currentMovie, onClose]);
+  }, [currentMovie, onClose, showFullPlayer]);
 
   useEffect(() => {
     if (!currentMovie?.id) return;
@@ -170,7 +181,13 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
     setHeroAutoPlay(false);
     setShowFullPlayer(true);
     recordTrailerView(currentMovie.id, trailer.id);
-    overlayRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    // Request true browser fullscreen cleanly on user Play gesture
+    window.setTimeout(() => {
+      const el = fullscreenContainerRef.current;
+      if (el?.requestFullscreen && !document.fullscreenElement) {
+        el.requestFullscreen().catch(() => {});
+      }
+    }, 60);
   };
 
   const handleToggleMute = () => {
@@ -214,13 +231,8 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
           <X size={20} />
         </button>
 
-        {/* Top Preview Banner (muted autoplay video OR full interactive TrailerPlayer) */}
-        {showFullPlayer && activeTrailer ? (
-          <div className="bg-black p-4 pt-14 sm:p-6 sm:pt-16">
-            <TrailerPlayer trailer={activeTrailer} titleName={currentMovie.title} autoFocusNotice />
-          </div>
-        ) : (
-          <div ref={heroBoxRef} className="relative aspect-video w-full overflow-hidden bg-[#141416]">
+        {/* Top Preview Banner (muted autoplay video) */}
+        <div ref={heroBoxRef} className="relative aspect-video w-full overflow-hidden bg-[#141416]">
             <TitleArtwork
               movie={currentMovie}
               variant="banner"
@@ -323,7 +335,6 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
               </div>
             </div>
           </div>
-        )}
 
         {/* Modal Body */}
         <div className="space-y-9 px-6 pb-8 pt-6 sm:px-10">
@@ -646,6 +657,42 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
           </section>
         </div>
       </div>
+
+      {/* Fullscreen Trailer Overlay (triggered when clicking Play inside modal) */}
+      {showFullPlayer && activeTrailer && (
+        <div
+          ref={fullscreenContainerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Playing ${currentMovie.title}`}
+          onClick={(e) => e.stopPropagation()}
+          className="fixed inset-0 z-[110] flex flex-col bg-black"
+        >
+          <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-black/90 px-4 py-3 sm:px-6">
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-bold text-white sm:text-[17px]">
+                {currentMovie.title}
+              </p>
+              <p className="truncate text-[12px] text-[#a1a1aa]">
+                {activeTrailer.title}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={closeFullscreenPlayer}
+              aria-label="Exit fullscreen player"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/25"
+            >
+              <X size={21} />
+            </button>
+          </div>
+          <div className="flex flex-1 items-center justify-center overflow-auto p-3 sm:p-6">
+            <div className="w-full max-w-[1280px]">
+              <TrailerPlayer trailer={activeTrailer} titleName={currentMovie.title} autoFocusNotice />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
