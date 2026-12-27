@@ -5,6 +5,7 @@ export {
   checkSupabaseConnection,
 } from '../lib/supabaseClient';
 export { normalizeDbError } from '../lib/dbErrors';
+export * from './adminService';
 export {
   fetchPublishedCatalog,
   fetchTitleBySlug,
