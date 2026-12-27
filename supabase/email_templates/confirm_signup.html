@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Confirm your CineVerse Cinema account</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#e8e8e8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#141414;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#e8e8e8;padding:28px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#ffffff;border-radius:6px;overflow:hidden;">
+            <!-- Header Brand Wordmark (Original — replace text if you choose another original brand name) -->
+            <tr>
+              <td style="padding:36px 40px 18px 40px;">
+                <span style="display:inline-block;font-size:24px;font-weight:900;letter-spacing:0.06em;color:#e50914;text-transform:uppercase;">
+                  CINEVERSE
+                </span>
+                <span style="display:inline-block;margin-left:6px;font-size:13px;font-weight:700;letter-spacing:0.12em;color:#333333;text-transform:uppercase;">
+                  CINEMA
+                </span>
+              </td>
+            </tr>
+
+            <!-- Main Heading -->
+            <tr>
+              <td style="padding:4px 40px 14px 40px;">
+                <h1 style="margin:0;font-size:30px;line-height:1.18;font-weight:800;color:#141414;letter-spacing:-0.02em;">
+                  Finish signing up to start exploring
+                </h1>
+              </td>
+            </tr>
+
+            <!-- Intro Copy -->
+            <tr>
+              <td style="padding:0 40px 24px 40px;font-size:15px;line-height:1.55;color:#2b2b2b;">
+                <p style="margin:0 0 14px 0;">Hey there,</p>
+                <p style="margin:0;">
+                  We&rsquo;re excited to have you! Tap the button below to confirm your email and start discovering movies, series, anime, and official trailers on <strong>CineVerse Cinema</strong>.
+                </p>
+              </td>
+            </tr>
+
+            <!-- Primary CTA Button -->
+            <tr>
+              <td style="padding:0 40px 18px 40px;">
+                <a
+                  href="{{ .ConfirmationURL }}"
+                  style="display:block;width:100%;box-sizing:border-box;background-color:#e50914;color:#ffffff;text-decoration:none;text-align:center;font-size:15px;font-weight:700;padding:14px 20px;border-radius:4px;"
+                >
+                  Finish signing up
+                </a>
+              </td>
+            </tr>
+
+            <tr>
+              <td style="padding:0 40px 26px 40px;font-size:13px;line-height:1.5;color:#555555;">
+                For your security, this confirmation link will expire shortly. If the button does not open, copy and paste this URL into your browser:<br />
+                <a href="{{ .ConfirmationURL }}" style="color:#b91c1c;word-break:break-all;">{{ .ConfirmationURL }}</a>
+              </td>
+            </tr>
+
+            <!-- Feature Highlights -->
+            <tr>
+              <td style="padding:0 40px 26px 40px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                  <tr>
+                    <td width="30" valign="top" style="padding:0 12px 16px 0;font-size:16px;color:#141414;">&#9654;</td>
+                    <td valign="top" style="padding:0 0 16px 0;font-size:14px;line-height:1.45;color:#2b2b2b;">
+                      <strong style="display:block;color:#141414;">Curated Trailers &amp; Discovery</strong>
+                      Explore movies, web series, documentaries, and anime with official YouTube trailers.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td width="30" valign="top" style="padding:0 12px 16px 0;font-size:16px;color:#141414;">&#127915;</td>
+                    <td valign="top" style="padding:0 0 16px 0;font-size:14px;line-height:1.45;color:#2b2b2b;">
+                      <strong style="display:block;color:#141414;">Cinema Booking Ready</strong>
+                      Cinema ticket booking and management features are planned as an upcoming release.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td width="30" valign="top" style="padding:0 12px 0 0;font-size:16px;color:#141414;">&#128274;</td>
+                    <td valign="top" style="font-size:14px;line-height:1.45;color:#2b2b2b;">
+                      <strong style="display:block;color:#141414;">Personal Profiles &amp; Controls</strong>
+                      Create your own profiles with optional PIN locks, Kids mode, and synced watchlists.
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Disclaimer & Sign-off -->
+            <tr>
+              <td style="padding:0 40px 28px 40px;font-size:13.5px;line-height:1.5;color:#333333;">
+                Didn&rsquo;t request a CineVerse Cinema account? You can safely ignore this email.<br /><br />
+                <strong>The CineVerse Cinema team</strong>
+              </td>
+            </tr>
+
+            <!-- Footer -->
+            <tr>
+              <td style="padding:0 40px;">
+                <hr style="border:0;border-top:1px solid #d4d4d8;margin:0;" />
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:22px 40px 34px 40px;font-size:12px;line-height:1.6;color:#737373;">
+                <strong style="color:#e50914;letter-spacing:0.06em;">CINEVERSE CINEMA</strong><br />
+                Questions? Visit <a href="{{ .SiteURL }}/help" style="color:#52525b;text-decoration:underline;">Help Center</a><br />
+                <a href="{{ .SiteURL }}" style="color:#52525b;text-decoration:underline;">Open Website</a> &middot;
+                <a href="{{ .SiteURL }}/account" style="color:#52525b;text-decoration:underline;">Account Settings</a><br /><br />
+                This message was emailed to {{ .Email }} by CineVerse Cinema.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
