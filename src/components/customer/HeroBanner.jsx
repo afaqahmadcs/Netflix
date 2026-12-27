@@ -49,9 +49,12 @@ export default function HeroBanner({
   const [heroAutoPlay, setHeroAutoPlay] = useState(false);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [pausedByScroll, setPausedByScroll] = useState(false);
+  const [overlayVisible, setOverlayVisible] = useState(true);
+  const [isHoveringHero, setIsHoveringHero] = useState(false);
   const heroContainerRef = useRef(null);
   const iframeRef = useRef(null);
   const fadeTimerRef = useRef(null);
+  const overlayTimerRef = useRef(null);
   const isAnotherPlaying = Boolean(activePreviewId && activePreviewId !== 'hero');
 
   const videoId = current?.primaryTrailer?.youtubeVideoId || null;
@@ -61,6 +64,24 @@ export default function HeroBanner({
   const hasTrailer = Boolean(videoId);
   const canPreview = Boolean(hasTrailer && !embedBlocked);
   const initialMutedRef = useRef(isMuted);
+
+  // Auto-hide Hero title/description/CTAs 3.5s after refresh/load on desktop; reveal cleanly on hover
+  useEffect(() => {
+    if (overlayTimerRef.current) clearTimeout(overlayTimerRef.current);
+    setOverlayVisible(true);
+
+    if (typeof window === 'undefined' || window.innerWidth < 768 || isHoveringHero) {
+      return undefined;
+    }
+
+    overlayTimerRef.current = setTimeout(() => {
+      setOverlayVisible(false);
+    }, 3500);
+
+    return () => {
+      if (overlayTimerRef.current) clearTimeout(overlayTimerRef.current);
+    };
+  }, [current?.id, isHoveringHero]);
 
   useEffect(() => {
     setHeroAutoPlay(false);
@@ -165,6 +186,14 @@ export default function HeroBanner({
       {/* Rounded Inset Billboard Card — exact max-width 2440px & measured shadow */}
       <div
         ref={heroContainerRef}
+        onMouseEnter={() => {
+          if (overlayTimerRef.current) clearTimeout(overlayTimerRef.current);
+          setIsHoveringHero(true);
+          setOverlayVisible(true);
+        }}
+        onMouseLeave={() => {
+          setIsHoveringHero(false);
+        }}
         className="relative z-10 mx-auto flex min-h-[420px] w-full max-w-[2440px] flex-col justify-between overflow-hidden rounded-[18px] border border-white/[0.08] bg-[#141414] sm:min-h-[490px] sm:rounded-[20px] lg:min-h-[540px] lg:h-[68vh] lg:max-h-[620px]"
         style={{ boxShadow: '10px 20px 32px 0 rgba(0, 0, 0, 0.45)' }}
       >
@@ -209,10 +238,22 @@ export default function HeroBanner({
             />
           )}
 
-          {/* Smooth Multi-layer Vignettes inside rounded frame */}
+          {/* Smooth Multi-layer Vignettes inside rounded frame (soften when overlay fades out) */}
           <div className="hero-vignette-top pointer-events-none absolute inset-x-0 top-0 h-28" aria-hidden="true" />
-          <div className="hero-vignette-left pointer-events-none absolute inset-0" aria-hidden="true" />
-          <div className="hero-vignette-bottom pointer-events-none absolute inset-0" aria-hidden="true" />
+          <div
+            className={cn(
+              'hero-vignette-left pointer-events-none absolute inset-0 transition-opacity duration-700',
+              overlayVisible ? 'opacity-100' : 'opacity-20'
+            )}
+            aria-hidden="true"
+          />
+          <div
+            className={cn(
+              'hero-vignette-bottom pointer-events-none absolute inset-0 transition-opacity duration-700',
+              overlayVisible ? 'opacity-100' : 'opacity-30'
+            )}
+            aria-hidden="true"
+          />
         </div>
 
         {/* Top Bar inside Billboard: Right Mute/Unmute Toggle */}
@@ -239,8 +280,15 @@ export default function HeroBanner({
           )}
         </div>
 
-        {/* Bottom Content Stack — padded safely below top monogram so text NEVER clips */}
-        <div className="relative z-20 flex w-full items-end justify-between gap-6 px-6 pb-6 pt-16 sm:px-10 sm:pb-9 sm:pt-20 lg:px-12 lg:pb-11">
+        {/* Bottom Content Stack — auto-fades after 3.5s, reappears smoothly on hover */}
+        <div
+          className={cn(
+            'relative z-20 flex w-full items-end justify-between gap-6 px-6 pb-6 pt-16 transition-all duration-700 ease-out sm:px-10 sm:pb-9 sm:pt-20 lg:px-12 lg:pb-11',
+            overlayVisible
+              ? 'translate-y-0 opacity-100'
+              : 'pointer-events-none translate-y-3 opacity-0'
+          )}
+        >
           <div className="flex w-full min-w-0 max-w-[580px] flex-col gap-2.5 sm:gap-3.5">
             <h1
               className={cn(
