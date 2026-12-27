@@ -7,7 +7,7 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Core CineVerse tokens extracted from Google Stitch exports
+        // Core Netflix tokens extracted from Google Stitch exports
         primary: '#E50914',
         'on-primary': '#FFFFFF',
         'accent-red': '#E50914',
@@ -30,7 +30,7 @@ export default {
         'dark-surface': '#141414',
         'dark-on-surface': '#FFFFFF',
 
-        // Seat selection tier tokens (extracted from cineverse_seat_selection)
+        // Seat selection tier tokens (extracted from netflix_seat_selection)
         'vip-gold': '#D4AF37',
         'vip-gold-light': '#F2D06B',
         'vip-gold-text': '#F5E6B3',

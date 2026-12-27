@@ -7,7 +7,7 @@ export default function MyBookingsPage() {
       section="Customer · Page 8 of 8"
       title="My Bookings"
       route={ROUTES.MY_BOOKINGS}
-      stitchRef="cineverse_my_bookings"
+      stitchRef="netflix_my_bookings"
       description="Architecture placeholder for upcoming & past digital tickets, booking statuses, seat numbers, and quick ticket view actions."
       samplePricePkr={3400}
       quickLinks={[

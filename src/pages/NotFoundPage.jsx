@@ -9,7 +9,7 @@ export default function NotFoundPage() {
       <EmptyState
         icon={Film}
         title="404 — Scene Not Found"
-        description="The CineVerse page you requested does not exist or has been moved."
+        description="The Netflix page you requested does not exist or has been moved."
         className="w-full"
         action={
           <div className="flex flex-wrap justify-center gap-3">

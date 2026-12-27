@@ -10,8 +10,8 @@ export default function SeatSelectionPage() {
       section="Customer · Page 4 of 8"
       title="Seat Selection"
       route={`/movies/${slug || 'eclipse-protocol'}/seats`}
-      stitchRef="cineverse_seat_selection"
-      description="Architecture placeholder for the interactive auditorium seat map using CineVerse VIP gold (#D4AF37), available (#262628), occupied (#1A1A1C), and selected red (#E50914) design tokens."
+      stitchRef="netflix_seat_selection"
+      description="Architecture placeholder for the interactive auditorium seat map using Netflix VIP gold (#D4AF37), available (#262628), occupied (#1A1A1C), and selected red (#E50914) design tokens."
       samplePricePkr={2200}
       quickLinks={[
         { label: 'Proceed to Checkout', to: ROUTES.CHECKOUT },

@@ -7,7 +7,7 @@ export default function AdminShowtimesPage() {
       section="Admin · Module 4 of 6"
       title="Showtime Management"
       route={ROUTES.ADMIN_SHOWTIMES}
-      stitchRef="cineverse_admin_showtime_management"
+      stitchRef="netflix_admin_showtime_management"
       description="Architecture placeholder for the daily schedule board, hall assignment, date switching, and showtime pricing in PKR (Rs)."
       samplePricePkr={1800}
       quickLinks={[

@@ -10,7 +10,7 @@ export default function BookingConfirmationPage() {
       section="Customer · Page 6 of 8"
       title={`Booking Confirmed — ${bookingId || 'CV-2026-1042'}`}
       route={`/booking/confirmation/${bookingId || 'CV-2026-1042'}`}
-      stitchRef="cineverse_booking_confirmation"
+      stitchRef="netflix_booking_confirmation"
       description="Architecture placeholder for the digital ticket confirmation card with QR code, cinema hall details, seat list, and PKR (Rs) payment receipt."
       samplePricePkr={3400}
       quickLinks={[

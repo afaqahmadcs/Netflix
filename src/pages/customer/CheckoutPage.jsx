@@ -11,7 +11,7 @@ export default function CheckoutPage() {
       section="Customer · Page 5 of 8"
       title="Checkout & Payment"
       route={ROUTES.CHECKOUT}
-      stitchRef="cineverse_checkout_payment"
+      stitchRef="netflix_checkout_payment"
       description="Architecture placeholder for order summary, ticket pricing breakdown in PKR (Rs), promo codes, and payment form UI."
       samplePricePkr={3400}
       quickLinks={[

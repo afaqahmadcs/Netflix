@@ -1,5 +1,5 @@
 -- ============================================================================
--- CineVerse — Migration 002: Row Level Security & Database-Backed Auth Guards
+-- Netflix — Migration 002: Row Level Security & Database-Backed Auth Guards
 -- ============================================================================
 
 -- Database-backed administrator verification (never trusts frontend claims)

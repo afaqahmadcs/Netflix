@@ -2,9 +2,9 @@ import { Link } from 'react-router-dom';
 import { cn } from '../../utils/formatters';
 
 const LOGO_ASSETS = {
-  horizontal: '/assets/branding/cineverse-logo.svg',
-  footer: '/assets/branding/cineverse-logo-footer.svg',
-  compact: '/assets/branding/cineverse-mark.svg',
+  horizontal: '/assets/branding/netflix-logo.png',
+  footer: '/assets/branding/netflix-logo-footer.png',
+  compact: '/assets/branding/netflix-mark.png',
 };
 
 const HORIZONTAL_SIZES = {
@@ -20,9 +20,9 @@ const COMPACT_SIZES = {
 };
 
 /**
- * Original CineVerse SVG brand mark and arched wordmark system.
+ * Netflix SVG brand mark and wordmark system.
  * Variants:
- * - "horizontal" (default): folded-ribbon CV monogram + CINEVERSE arched wordmark (navbar)
+ * - "horizontal" (default): NETFLIX wordmark (navbar)
  * - "footer": harmonized monochrome-white + crimson hairline arc lockup (footer)
  * - "compact": folded-ribbon CV monogram only (mobile / tight spaces)
  */
@@ -39,7 +39,7 @@ export default function Logo({
   return (
     <Link
       to={to}
-      aria-label="CineVerse Home"
+      aria-label="Netflix Home"
       className={cn(
         'inline-flex items-center gap-2 select-none group shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm',
         className
@@ -47,7 +47,7 @@ export default function Logo({
     >
       <img
         src={src}
-        alt="CineVerse"
+        alt="Netflix"
         className={cn(
           'w-auto object-contain transition-transform duration-state-change group-hover:opacity-95',
           isCompact ? COMPACT_SIZES[size] || COMPACT_SIZES.md : HORIZONTAL_SIZES[size] || HORIZONTAL_SIZES.md

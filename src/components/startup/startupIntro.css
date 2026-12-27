@@ -1,0 +1,98 @@
+.startup-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #000;
+  isolation: isolate;
+}
+
+.startup-intro-logo {
+  position: relative;
+  z-index: 3;
+  width: min(72vw, 760px);
+  max-height: 38vh;
+  object-fit: contain;
+  opacity: 0;
+  filter: brightness(0.15) contrast(1.25) drop-shadow(0 0 0 rgba(229, 9, 20, 0));
+  transform: scale(0.82);
+  animation: netflix-logo-reveal 4.2s cubic-bezier(.2,.78,.22,1) .35s forwards;
+  will-change: opacity, filter, transform;
+}
+
+.startup-intro-light {
+  position: absolute;
+  z-index: 1;
+  width: min(78vw, 900px);
+  height: 38%;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(229,9,20,.4) 0%, rgba(229,9,20,.12) 24%, transparent 68%);
+  filter: blur(18px);
+  animation: netflix-light-breathe 3.8s ease-out .4s forwards;
+}
+
+.startup-intro-streak {
+  position: absolute;
+  z-index: 2;
+  width: 70%;
+  height: 2px;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,70,70,.9), #fff, rgba(229,9,20,.85), transparent);
+  box-shadow: 0 0 18px rgba(229,9,20,.9);
+  transform-origin: center;
+  will-change: opacity, transform;
+}
+
+.startup-intro-streak-left {
+  left: -45%;
+  top: 49%;
+  animation: netflix-streak-left 2.8s cubic-bezier(.16,.72,.18,1) 1.25s forwards;
+}
+
+.startup-intro-streak-right {
+  right: -45%;
+  top: 51%;
+  animation: netflix-streak-right 2.8s cubic-bezier(.16,.72,.18,1) 1.35s forwards;
+}
+
+@keyframes netflix-logo-reveal {
+  0% { opacity: 0; filter: brightness(.05) contrast(1.4) drop-shadow(0 0 0 rgba(229,9,20,0)); transform: scale(.82); }
+  28% { opacity: .12; filter: brightness(.35) contrast(1.3) drop-shadow(0 0 18px rgba(229,9,20,.3)); }
+  58% { opacity: 1; filter: brightness(.9) contrast(1.12) drop-shadow(0 0 32px rgba(229,9,20,.75)); transform: scale(1); }
+  82% { opacity: 1; filter: brightness(1.08) contrast(1.08) drop-shadow(0 0 22px rgba(229,9,20,.5)); transform: scale(1); }
+  100% { opacity: 1; filter: brightness(1) contrast(1) drop-shadow(0 0 8px rgba(229,9,20,.25)); transform: scale(1.04); }
+}
+
+@keyframes netflix-light-breathe {
+  0%, 100% { opacity: 0; transform: scaleX(.25); }
+  35% { opacity: .7; transform: scaleX(.75); }
+  75% { opacity: .25; transform: scaleX(1.15); }
+}
+
+@keyframes netflix-streak-left {
+  0% { opacity: 0; transform: translateX(-100%) rotate(-2deg) scaleX(.2); }
+  24% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(210%) rotate(2deg) scaleX(1.2); }
+}
+
+@keyframes netflix-streak-right {
+  0% { opacity: 0; transform: translateX(100%) rotate(2deg) scaleX(.2); }
+  24% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-210%) rotate(-2deg) scaleX(1.2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .startup-intro-logo {
+    opacity: 1;
+    filter: none;
+    transform: none;
+    animation-duration: .25s;
+  }
+  .startup-intro-streak,
+  .startup-intro-light {
+    display: none;
+  }
+}

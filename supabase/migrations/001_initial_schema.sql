@@ -1,5 +1,5 @@
 -- ============================================================================
--- CineVerse — Migration 001: Normalized Core Database Schema
+-- Netflix — Migration 001: Normalized Core Database Schema
 -- PostgreSQL / Supabase
 -- ============================================================================
 
@@ -33,8 +33,8 @@ CREATE TABLE IF NOT EXISTS public.roles (
 
 -- Seed core roles safely (idempotent)
 INSERT INTO public.roles (name, description) VALUES
-  ('customer', 'Registered CineVerse customer'),
-  ('admin', 'Authorized CineVerse platform administrator')
+  ('customer', 'Registered Netflix customer'),
+  ('admin', 'Authorized Netflix platform administrator')
 ON CONFLICT (name) DO NOTHING;
 
 -- ----------------------------------------------------------------------------

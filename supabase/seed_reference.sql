@@ -1,5 +1,5 @@
 -- ============================================================================
--- CineVerse — Reference Taxonomy Seed (SAFE: NO fake customers or bookings)
+-- Netflix — Reference Taxonomy Seed (SAFE: NO fake customers or bookings)
 -- Run optionally after migrations 001–004.
 -- ============================================================================
 

@@ -1,4 +1,4 @@
-﻿{
+{
     "generatedAt":  "2026-12-23T21:00:39.5878563+05:00",
     "lh3Probe":  "HTTP 200 | Content-Type: text/html; charset=utf-8 | Title: Sign in - Google Accounts | FinalUri: accounts.google.com",
     "summary":  {
@@ -212,7 +212,7 @@
                              {
                                  "label":  "Tariq Mahmood",
                                  "screens":  [
-                                                 "cineverse_admin_dashboard"
+                                                 "netflix_admin_dashboard"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrBM2AN2MeULR31O7nN43-JleyKxfVz7Nt_p3YFL1E3sxrr5LSfwoezNWA6gVjxDgvsVXl-X6vX-JY5qCYIJkMLTq4S8Y-ufCVzbVxY2aDZYTI-hxseVpaQLV4VJBYCibapDzKD6irOm8vo8qye6bNNBlnJaRpIf3i6rq8KrBQSmpUJi4tVqWYtb8iMII0S8LJD63-94XMoL1Iaqr7sepvukzEPfqPWh9PX_5MgLOkwLO0u6clOqP-WsTsVXWQ",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -220,10 +220,10 @@
                              {
                                  "label":  "Lahore Noir",
                                  "screens":  [
-                                                 "cineverse_admin_dashboard",
-                                                 "cineverse_login_registration",
-                                                 "cineverse_my_bookings",
-                                                 "cineverse_admin_booking_management"
+                                                 "netflix_admin_dashboard",
+                                                 "netflix_login_registration",
+                                                 "netflix_my_bookings",
+                                                 "netflix_admin_booking_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrCsmILeztaSb2SId04uwcEXl3PlhXTnt_kXic9Zo0tmRSPKeh7L9gJffGMU79ROOQ4NfdSi97xeNmSM2FYMPlK1lkxxzDPtZkh5_DGJcTLmT_obRzPpmpcX0_m2vCqJ8QR4yXKmPd4R9KLfot-b8ov79jXvXkPs5jQH5P1aTrVt9jSPVaWHs9JyJP3M1timCHMTbnuxKO4HvGSmNLr4PVJ9VsVWlt1rTJ9sTBzkBk-ctPqXi4oVv7epFDo",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -231,9 +231,9 @@
                              {
                                  "label":  "Abyssal Station",
                                  "screens":  [
-                                                 "cineverse_admin_dashboard",
-                                                 "cineverse_my_bookings",
-                                                 "cineverse_admin_booking_management"
+                                                 "netflix_admin_dashboard",
+                                                 "netflix_my_bookings",
+                                                 "netflix_admin_booking_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrD0pOdX9X6YR0COW-H385aRSUeZ9cWnRJq24xWp94qAerS1Q7gxV4A_zP5YvC0D1UzfTvZIRUbBxAegJF8eJZ0TgwbmPC8dt5enxkXuzCpHbrB_1rukZ5V3aEJb5MUOHHXIDUz6lOGeCbPE_JbxP80Wp1-vgul-lBHYI6DyOHN6_zNsjbjzJMEwfdvhPYpI6_1UQI73JFHkVzOF31iC4Ov9lNSTL6nYAKJqpBtIg7qd5uRKzK9VSgr5yOEWf8N1VA",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -241,9 +241,9 @@
                              {
                                  "label":  "Karakoram Ascent",
                                  "screens":  [
-                                                 "cineverse_admin_dashboard",
-                                                 "cineverse_my_bookings",
-                                                 "cineverse_admin_booking_management"
+                                                 "netflix_admin_dashboard",
+                                                 "netflix_my_bookings",
+                                                 "netflix_admin_booking_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrD0XsNquDrIyubqs91dCjRRYSYqxaJttNofgQSGDGJksy63jH6M2AAYqpv9H6HHqEfRvJGPVQa5P8wixr57hfZzD4JSKfr-DyVHx18n-5D-7OBXfMf1fzm7nI5fvnIlTEBwUXDMk4KzwnIdj6abttcYCLTf9k9pTYL-yWa_wXgmzgDOaWW0x9l5dXInwd2HLZ3Ds2UQ0O5xw6xhQU6gu7FsvRrSZNKbg1P5Pzgwx4XvMOjmGWt59_h8o57CAJpdlw",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -251,12 +251,12 @@
                              {
                                  "label":  "Poster preview",
                                  "screens":  [
-                                                 "cineverse_admin_movies_management",
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing",
-                                                 "cineverse_movie_details",
-                                                 "cineverse_admin_edit_movie",
-                                                 "cineverse_admin_showtime_management"
+                                                 "netflix_admin_movies_management",
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing",
+                                                 "netflix_movie_details",
+                                                 "netflix_admin_edit_movie",
+                                                 "netflix_admin_showtime_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrC5Y9BxHI999yEfXW9X-oGZnr55PN6S8OD_0s2NJdpLUw3YBV5nQcMMR89GK0lX_99cA-RXcZybEAQFb9pX4v-ALwbbRbUkh99yFI-nWrOaPRSmmyjI43f_o5CBf-jDc09sOMbahXwU9JRwW1UL36LVKkLTXe2ec1gGPTTJZ9R2XbGej8nUpvLv1lzRtGNV1HLtJC7N0Scdz4hiS8aSM3Kg2emcmS1s2bWiI7J_92jR1Qdv9047SBArVl_XSKDYKw",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -264,11 +264,11 @@
                              {
                                  "label":  "Lahore Noir",
                                  "screens":  [
-                                                 "cineverse_admin_movies_management",
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing",
-                                                 "cineverse_movie_details",
-                                                 "cineverse_admin_showtime_management"
+                                                 "netflix_admin_movies_management",
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing",
+                                                 "netflix_movie_details",
+                                                 "netflix_admin_showtime_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrDhoWPMxnlWQUslDBlufHdgC4QLdSjQurIrCNGSTHnLJGtS1fyaK5sWb_SpgUPrqnzxL3AwzmokZA6C8124r86Ltr4dBu0S7ro-pSTd9sFDUTRaMaQxBJ4TFfHGohIkIoZY56aSo7BDcl09ijor-aSw5Vel0X5weWktFGq0sZYf2ZZGHmOyTpPi_rkXVg-ftsmWLn9fGbyRurCoFA1isEVoP3iIHg8tjK2zL3-aaRLnRi37LQoPpi9LuXM",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -276,11 +276,11 @@
                              {
                                  "label":  "Abyssal Station",
                                  "screens":  [
-                                                 "cineverse_admin_movies_management",
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing",
-                                                 "cineverse_movie_details",
-                                                 "cineverse_admin_showtime_management"
+                                                 "netflix_admin_movies_management",
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing",
+                                                 "netflix_movie_details",
+                                                 "netflix_admin_showtime_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrD98u7dckCoDkGP4GiFZQpStlpVjRbpHAl_NHBpq3FR6Y27XENJ7af9UYZGBeQouMkVhzPq2O8v_AWtcy6KA_f932dAQo0KiMfyyeJR1NnskPEzZbH-QSO1QQcj6gSAwhBXWiuyX_wgFCZ88S_hVlwfS9ngMVNgXtSved58JxRzRgtFF45JkEoc0o8XDYpBmfAhol1G5LKuArZ2zbREpKw9YS_itw0379MawrcVyMnn5DhIbLPwATLZtY6JGBY-Ng",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -288,11 +288,11 @@
                              {
                                  "label":  "Karakoram Ascent",
                                  "screens":  [
-                                                 "cineverse_admin_movies_management",
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing",
-                                                 "cineverse_movie_details",
-                                                 "cineverse_admin_showtime_management"
+                                                 "netflix_admin_movies_management",
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing",
+                                                 "netflix_movie_details",
+                                                 "netflix_admin_showtime_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrAl8nenxfE0bRTRt9UsmRlD8iIjUHvJmBzXProZxxKSw8XL3ew5AM--wXn20dYMlUp7WAY1XWWhCEU2k_cYaix9SSb_ninqLHDkMheunBEHDMQJPJ787I7gcBLifZWgNApOChwRBPHD6ucq9k0izyUYjd7I31gTpPX3-QJ1pgnSV8msSLcN9YC4cqD8IvyNOa_eMSpaCFjmiBpRR9nnH-BPmK90Y1fwumEV7JVrdKwSNjkaNS2uypzJBcFUefeNlw",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -300,10 +300,10 @@
                              {
                                  "label":  "Crimson Atelier",
                                  "screens":  [
-                                                 "cineverse_admin_movies_management",
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing",
-                                                 "cineverse_admin_showtime_management"
+                                                 "netflix_admin_movies_management",
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing",
+                                                 "netflix_admin_showtime_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrC-GBcO5Rz8s-bSzUGzfYZQ9eUrSDJxHV3d_Kx7QYeLb-qTfRFPu7uxGG8q-SEQM8KUydoo3tw2qZAfY0wFbzggZ4T68W4ERmqPwRtIWrpPMxqKjQklb-St5IAaght6Ii8pKS4wRHrptQk6ZGudTeIAnvYlpoptIb-wXtn_m8W9dkRTmF9nURURxvQim0nezxdB8vAqOzriaizrsQck7TlfXHVCxpO4aN3rZ_ma-TIQl2Ey3lcMeyBR7vL2aPxvoA",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -311,10 +311,10 @@
                              {
                                  "label":  "Desert Mirage",
                                  "screens":  [
-                                                 "cineverse_admin_movies_management",
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing",
-                                                 "cineverse_admin_showtime_management"
+                                                 "netflix_admin_movies_management",
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing",
+                                                 "netflix_admin_showtime_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrB_OLrXclo8xx0znBtuQORhPeCrQMWRkHUjaVDY2WV5tpHVC81rW2HhK5N-xnsd_hXsgH2ri8aIUkXDLBXB_TA7eZUi5qiFju5bvOc1QVQcx0y3YEvhvZ5VTPIaohO8paUVqE9n7UOWVBIbNxeNjFYtrMfHD1-gH-VeDIycQ-yJXjrwSgTy8OjGmnFkYwRSerUVVa5Tj0QWgfVTezqDaErdHkrhL8d-k1FMBonyebTpk7q4b0CjuO9DGtXP8hc",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -322,9 +322,9 @@
                              {
                                  "label":  "Frost Line",
                                  "screens":  [
-                                                 "cineverse_admin_movies_management",
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing"
+                                                 "netflix_admin_movies_management",
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrCZcu0-Cc9WkIu-CqyAHm_pVY45nXZqRuuWV5hyhac3ASnIeWOeb0BqhcE6dxS7VXkCkZTr9LpTBo_U5mGtZ9uyae5mbfDW38lIzjJQ7t0-3KD1YkSI05WokO8bldp4YUbjLWkamD6ONypaJ9vDyPZ8djY8Phpcv91TMtonsPtdyXD5Bsa9wK2eFa9mB6DCB1WSx7nmxTXcBtDMagTGqE4xK730qzxx6Ay8Qt6FG_1-jfyhZquhCjw-4nY",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -332,9 +332,9 @@
                              {
                                  "label":  "Silent Harbor",
                                  "screens":  [
-                                                 "cineverse_admin_movies_management",
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing"
+                                                 "netflix_admin_movies_management",
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrBVlVGD_Dqz1nm3ebu0SfYnA9yxA7nVqTg51RrXptF0rcgZsZb1K3TDsI7PfVFDn87Juzd4XQAMZOgSP_ZDtYoubwkJcpduNJBhaQ6BOG1cSBloq8ziSGZDxUNJsVS-wxliBE-oNE0_S6J73Z-AEtEixM9nLtv0vhypU70zHmXqhIbwhMBtMG5_RmJwTk3k47poAiD6DYdzr7KMG5b4Vm6bU162zdUW-16SgCTrUrYz6PoZ-dGbYXRI7tjnKw",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -342,11 +342,11 @@
                              {
                                  "label":  "Eclipse Protocol",
                                  "screens":  [
-                                                 "cineverse_booking_confirmation",
-                                                 "cineverse_checkout_payment",
-                                                 "cineverse_my_bookings",
-                                                 "cineverse_seat_selection",
-                                                 "cineverse_admin_booking_management"
+                                                 "netflix_booking_confirmation",
+                                                 "netflix_checkout_payment",
+                                                 "netflix_my_bookings",
+                                                 "netflix_seat_selection",
+                                                 "netflix_admin_booking_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrBicHN45muXHploEKhzddb4D2zGdI1nf3DblBzKNUsWQoE6HEvRM6SQniQ-ilZRF519dTUV9JDwHcBKhKbazh_QOK7w6xXCJzBNR1HyCcQ9dN2JRrxUNojJB2h5clav5gSFTZknt2S-h5927WmUT-A2dNLw2g9DHIbfWhpQ9Oy19YE1_68m9wR77uifd6AFwcLk8nfX5cuIiNvuavbjkbWKrSxAj0nrBkVVwz8O_XgVLuvj-Hzxz6zROYysO6lOoQ",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -354,10 +354,10 @@
                              {
                                  "label":  "Zainab R.",
                                  "screens":  [
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing",
-                                                 "cineverse_movie_details",
-                                                 "cineverse_admin_customer_management"
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing",
+                                                 "netflix_movie_details",
+                                                 "netflix_admin_customer_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrAmmpuhTtTMVMgguwub79-kip-_2SwjxFZjGyk0CRksNqbd8eZgs7FI7yD6tRSbzku0kf8bhxujPy65ro-Gir0MMTU-tnJtQMifYEJJBX2iN8zBTTgmvQpDonMRJB2P2iPUL3IrInWNa3tWMpJD7gcqSzKFBYJP2xKoKPoAF-g3CCbegTGEM4rx8ORm82tAyf5KGywXSlOq7fnOx_Ipt-cadIJ4TxKJs4uyijExsviTtHWaV5U",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -365,8 +365,8 @@
                              {
                                  "label":  "Velvet Horizon",
                                  "screens":  [
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing"
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrB_sqFoLovT25VLIXQ_u_UmE5A6Unz-HfrC-hO-v6WkyhLEFHx7QoE5__tgQ7LcvBHhMgDP-fdBrT7OmubYSITa60lDppB0b2aUINs7Nq0IxkInjqG1ov-A_bo5Hsujvu5ehR5vYOsAUFcK7b8Fzf6KKe6M4PvYV7u_JVFinnq0pK4IfXUsMCU1MaYGD0LnxftGf5meN6QHGop1m73ugQgMUtigB2poGvgQHhmI0ZH7WN1Djt-ZrrogFfqKzPPt",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -374,9 +374,9 @@
                              {
                                  "label":  "Iron Valkyrie",
                                  "screens":  [
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing",
-                                                 "cineverse_movie_details"
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing",
+                                                 "netflix_movie_details"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrAyhlXXnK35606ytZDBVeOp8LmYLFLyFIKbd96qfeu7Wj37PcfuESbguX_VtJXmKFB6vgGI1j9ybDe-ZE3vx7x31RAdbMraN5ATJSI1l2F6VvXl0EEl5pCmarhGRdleTMUqssnXROri73U0LxJUc0H7dP47nHL9XfANq5wWJ3oOPPi5hLCepiS8Yx8rX_y8Mb4Qeajvc4Hh5hNWfYWdNCJUvuYQ0R86t7_d45N-zZDpuA3QnzstBDDCM1nejg",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -384,8 +384,8 @@
                              {
                                  "label":  "Monsoon Letters",
                                  "screens":  [
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing"
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrDq8cNTMDkSJDP8yab-qQTq7us7TYkQCYImXdqjz1L5mSQ628o_TxwrSxvlnE5Q4Sttv3WwIVuvSyQMgG_2qQ4cbXtC6YSe-qoCn13nudim_yh4ffwwBCoKfhNnBlC-0Hlg6_q2mAkekX5oi0sJpZ3JqlgoqQppN2kmL55zstCjYyRTtemrgkd1I5IIXSNh5RT4MnXVriCzjV4HKjbL2c40zk4uAZTNvF4qnUYIKhIoSbWyQ-srPsAqcqPbtUfsSA",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -393,9 +393,9 @@
                              {
                                  "label":  "Shadow Gambit",
                                  "screens":  [
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing",
-                                                 "cineverse_movie_details"
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing",
+                                                 "netflix_movie_details"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrAaDzKEJnkMZmA3ZDUFhXMtYlQQ_BhEt5TrO-4svSL3mMyDWN4P7kqzrybxij4me_eS8N4e-DbqtxxazPvZIXmFulCrdEwjZiQomLHhN2PgoTlxyYLfW-xlHXVpmbM_cyj-8205H23rYcBc35dOL7yCXtClBjNUkX-tNcO8_OZjgC8DXVffUidfSxm1CpRVNnQMnWddSLshH3l06ZiUA0l8m0835A7ro0TCSYqAFvZPpCdGSw6vXxYusA2JcKk",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -403,8 +403,8 @@
                              {
                                  "label":  "Glass Symphony",
                                  "screens":  [
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing"
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrCPCswaZSslwJbzxk1eh5s4__A7EWFjg0yot6Q8mTZxNDHfQ7Bs1KErsqbGZN1LYWX6qL5R9QcVYnvL7cOd2ODEhukKzd0peH1iS68-s_JyTJZD5RdbUOJEjy4cRVqLXyqBKdQWy9puQXYUjf-yL0uhYzMd_7PMD8PBntu3TRVe0bY5CLKtwsDTnVNLJZ-srpDA2DU83xuSrEv81nidgmGdsdNJT5jRw9qu5gT7HySmklQTYy2wi0pLaSUrOlKL",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -412,8 +412,8 @@
                              {
                                  "label":  "Emerald Crown",
                                  "screens":  [
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing"
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrB7hkzXYO-cuFSJT3uBbprkHFMIK3AgLShDmdyIZ_WAxruDPD1oUtFIL5gwyJELLStGZHwWwjKK4mYNfbcWBZ1b_0R0pZ3TXxEqPfQ51YybLWtcIQSLJ94rg_IujoTmaiRHZkXLW-cPpSSuP2V4_yHgl83e31zF7PuSGKL5Duz47YQ3Mh96gSGEfSAGybZ_QzROSfmaYmU8tVyai4BtGvLpt5qT3bTe3OjRWU7WZJx-x21_E_Z9gm6ojvmAlf0",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -421,8 +421,8 @@
                              {
                                  "label":  "Midnight Expressway",
                                  "screens":  [
-                                                 "cineverse_desktop_homepage",
-                                                 "cineverse_movies_listing"
+                                                 "netflix_desktop_homepage",
+                                                 "netflix_movies_listing"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrCb-2E94X0mWlox-Ho3uV4VqezFQoSrhiEpmsDpWZfmHDoiBcnny529tRJNiGCOTGjagLOHn7BAzHfU05-7lXwnTCzG17knTtRe81D9va4weizS6iHoT7XQ6Ty5QxYTC3xhkYSDDzaUDupTOGOMHGiZfobxVqvTTuMWVatBeB20GB4uKOoejgAqJjt1i2CbKFeKiL_n3fB7J10nlkyMFC72S1nGLg7BDRll8EtpxofDiXlqo3Elk-Q4aDzKQXaJQlKiLA",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -430,8 +430,8 @@
                              {
                                  "label":  "Marcus Vance",
                                  "screens":  [
-                                                 "cineverse_movie_details",
-                                                 "cineverse_admin_customer_management"
+                                                 "netflix_movie_details",
+                                                 "netflix_admin_customer_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrDK9GOyZMiFjpz-pz-GRHQdm0Oinhd9SDYFeLzrdNlZfDodeWCSWNwGXg3UqPLv--dBC5kI2YMwcBSerfSzk1H7JMK3CRfKnYbQs6NT2dE06CYkJD4JD5RD5fjUG-XF3aPVSSC3PFgP43dXgWWjwxc94WDVBtd9wRdoJ_5nDqcGes2rYIEQbOALze6W9yHax4OnFOIDzMrn996CaK-1_VbY5NaV4xqS7YN3kNMRAIeUes_l8I5UHYdASOm9",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -439,8 +439,8 @@
                              {
                                  "label":  "Elena Rostova",
                                  "screens":  [
-                                                 "cineverse_movie_details",
-                                                 "cineverse_admin_customer_management"
+                                                 "netflix_movie_details",
+                                                 "netflix_admin_customer_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrBDyC0FhkI-_h0_CCyjUoseBe_97zB0FjWox6mGwgcWAW_FIa2iFsjjNDV2-jlDiKDY6_I7RnzU7HR3DEK00eG6MLOpXR0sEqCifswRBWU9wvA-1jOQjgKIPpXKuNb7wuWnwvaMpyEVjYEiwG6VJWXJY1lKYkZ8V-87duV67Hrt7LlP4_GYNZ3pMaapcpGr7DFdw1E9Yt7nbdbRMkqaKrT_1fwLrVe0tq0qGqTnoc-HTEg2xLVqjmxCWKM8",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -448,8 +448,8 @@
                              {
                                  "label":  "Tariq Mahmood",
                                  "screens":  [
-                                                 "cineverse_movie_details",
-                                                 "cineverse_admin_customer_management"
+                                                 "netflix_movie_details",
+                                                 "netflix_admin_customer_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrAuvBkCK4hcNfSpLCTJ710br0DtJqYQhLwFi6Gqe00BVHvJNWOh4jsvrJAQ9sV-pwxg-t4MD2L8cMNrnZAsMF53WMjGT90GC5QbXJZBYdmeH5ye60znZpGhOJYT_onI4wDog9MtiCKa-Mes0RvAL1gWVVLc6CNVNESygE6aO98iZU1AT_e4quaWosmv8ufgcmrEjRFERq044PxgG5N2tQedEOPHIbpRR4e3kLRYvwGGJBH9hfpzzpRrT6BmrA",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -457,8 +457,8 @@
                              {
                                  "label":  "Kenji Sato",
                                  "screens":  [
-                                                 "cineverse_movie_details",
-                                                 "cineverse_admin_customer_management"
+                                                 "netflix_movie_details",
+                                                 "netflix_admin_customer_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrBTl12Lwvoc4dj_GL-BXf5RbzHjALq8-kJu6rSx7nmtHckWIRS1grdjpwXiNODGE8h_8sRJFiN15SZENxLtRRG1A0ETd3cxTBGNZAQvIfz7DQKf97Qvb6twzmocjRtfGyscBH-RRiLXtzDNCCimc-QaW26pttkBhKFjeyrtc2lUhOaS7y5AeLSJxECOWu-dlWvgsbq0SX51cYxL3v84y5wplri5fc83ao_l8YZS_p-E8gYmLzJdRvyexQ",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -466,8 +466,8 @@
                              {
                                  "label":  "Aria Chen",
                                  "screens":  [
-                                                 "cineverse_movie_details",
-                                                 "cineverse_admin_customer_management"
+                                                 "netflix_movie_details",
+                                                 "netflix_admin_customer_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrDJQMJuWiC5HFn434NZns16C1xsu4_oesVNzMPNoxp-ijTff7yW51q2DgO5K5jQGDKYJZ01z99wNNqpd6N5Oss1b86GNUpBCnWTPpsTfl3GYsGjtdfEshmhUAhgXOBBCjCchNyL9W-QQyW_e5x0OiR4-LW2TzB_Pmv5k_WNQMN2dWtMKl74dVgz0I__Wg-meaqFaCTPCC2KnA0pOE3CJnC3zEG8yAPMeGeEs8BvAOheLaW9AmVgPTkd",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -475,8 +475,8 @@
                              {
                                  "label":  "Julian Cross",
                                  "screens":  [
-                                                 "cineverse_movie_details",
-                                                 "cineverse_admin_customer_management"
+                                                 "netflix_movie_details",
+                                                 "netflix_admin_customer_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrAChyTN444_Y2Neh6e4UT46uhyQs152nvulKgjExl_QZkxucj9mtMUwP5xVzopjewfu79vowgQT59mRTdeGh9Mq0bW_in3RBlQed8RJE22Qw2XrM-xk33RvdAdmVtJbvqDi2lgPV4f-iHnQ8XvpUYtEh14byO3myBxG5GUleUG7um6xdCbW50oGfXOpo-mO0-7FSWJORiN4mOuqb0GD5aiqbcbzSc5McSutqjIjqYhLgeh1WYNQk-xDX6_c",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -484,7 +484,7 @@
                              {
                                  "label":  "Customer avatar",
                                  "screens":  [
-                                                 "cineverse_admin_booking_management"
+                                                 "netflix_admin_booking_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrADirwr4dXIPXKjxaMBYL387diB8o8ew5jg7gM0n22xFNvvBvn6shQtTcCdlYZEIoo6P8ob5oe_v59xWIad-UyuJnlJN4coXnMRaYGqOq2qMkrjm33SwMZghgHAT_MqO-Fl2G3x1i-UEcT3RyorVt9dqaK3B6HfkOobr526aSMB565e0SIZhHogpQreZxkR3x6dWb4s9o1nVjlc-wKpCYtg3gxtL2I5ZQpC7XQVy7fZfy7KWqY",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -492,7 +492,7 @@
                              {
                                  "label":  "",
                                  "screens":  [
-                                                 "cineverse_admin_booking_management"
+                                                 "netflix_admin_booking_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrBNdQ0wH1JB0NlHIwZ_7hEVRAaqoy3K8Wv6ceU00QOI10EudBAC-Gxv-nsJ8lyFreioxil_r4MtZpUTiSkQqSuVtOOuYhlt9o9kiCNWz_1ejOvTuo0R7q-zMDdIKIg509E1fqkQUM2hytNhJgNV4c7Akcd_2jULr2Tjvcp7Jwq1d5IHLX4eIH0DzFdHiq19Pnv7tn0Q6mTshh_rqYJ-kKaUS_R6IVEF1ZliM6Ln-XGPihc9Sij1yFfy1xCN",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -500,7 +500,7 @@
                              {
                                  "label":  "",
                                  "screens":  [
-                                                 "cineverse_admin_booking_management"
+                                                 "netflix_admin_booking_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrAsl6f0D324O4EQQD7F7Jt6Azi_g-GEGDK1q5L26C2Cg4wU-gngiPVc-FOxDdicRJwmFew1ELQERv_HEHTOqlGZXgUBo_z0OStc39I0-9zsiQ3QWdqQlarXRb3UQnPFL6HhNd0qVoSMce8itGoHez8G6I8xiHHy_SQUqR9YFvLRioYWwKLvAJ_Yp6NHmZqIoBkiXwNHPftXnkD4NhUwbxF8WPU3p7NkyUS9tLTFagHK9Jven7YVZpA4aCvf",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -508,7 +508,7 @@
                              {
                                  "label":  "",
                                  "screens":  [
-                                                 "cineverse_admin_booking_management"
+                                                 "netflix_admin_booking_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrDwyfj4cWnarpf9575xz5FUL5dYHBs1tMm2_cAuLESFbqrjT2H5u-kh-CCZuGrj35YTDNiN2bvnCPqbGQGXxhgzhzNfaTSCc5u6N5CbXSqhI2AJex6qG2KUK2nS_iUPTlciR_R7xShV9qSrK4cowehY8k8400zwgTGNoMMG_pBnh60UaznwPvRHQd04wTa_MOckZ1jCf9qqG38o-F05MqHVERcfrDVj2atABjnm1yjpYmQL7uFMtmowAA",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -516,7 +516,7 @@
                              {
                                  "label":  "",
                                  "screens":  [
-                                                 "cineverse_admin_booking_management"
+                                                 "netflix_admin_booking_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrA3OFqL6p59_cLhqbOr8CEHeFrNsLzPoCBEW3gSS4HaVi31L0zuEFSY574-8A5l8XCSh_c_laPAnlqfw0SonIqZxfElt5YNoLamPJ1ZfkNAHmU-L9z7-oTg7R3VfzsX0u4aDAR3ZwcD4pdV3aeXux44p9GpjRjUjRHkySARHf0r-EMDd1L7UCuAeFEYdNvgWI_tGQFghUS2icOi-Sjbzg7BafwWanuHqUFDsjCOkLb9ldcCgn1i1Ujq",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -524,7 +524,7 @@
                              {
                                  "label":  "",
                                  "screens":  [
-                                                 "cineverse_admin_booking_management"
+                                                 "netflix_admin_booking_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrD5Ew01T-JSTWFCIQVRANnhXaPQw__IDjkSgn5Igpv_5_IAqzc0kqIHdop9HPWAzg7RGs-OLEWiCbSU-hEdmBZQXvO5W1rY4ltaiI3iETSv0XAG8UvOFhxKV6yztEg_nTA9SLbKltnBkltrqS8gb-t22iXFWApkoyPMxC9jK2U9lZqg5nSDpLdjiuhyhfyDMh0tWqK3bISs8iEcckGS33t0plIS3m9p1E5TX8xQAqb56EFydrx0eBMPcu37",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -532,7 +532,7 @@
                              {
                                  "label":  "",
                                  "screens":  [
-                                                 "cineverse_admin_booking_management"
+                                                 "netflix_admin_booking_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrCJoDoQh6Kdlw1TJzux9ZARQOi4wX2al5d3oRzB_TXiLwxds3kbyOWp-I7dU2fZ68uS1daMWu4v7dptNatzn9SvYMEiVEg_fTvCsdTN0v-A-ZpvGKFCGv9W-j0znbluMGZOYhURaSZ-T4owbMe4QFSWicBtifiBazMcOQA3vGwofOfdOnKotUXkRwwsCdqtZYutaa0FpwV1jNfmWxsLP0UFOJisi4wWo8jMApRLnBLk2HVjYOgLKHMVOtXQLYU",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -540,7 +540,7 @@
                              {
                                  "label":  "Cinema cover",
                                  "screens":  [
-                                                 "cineverse_admin_cinema_management"
+                                                 "netflix_admin_cinema_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrALi6FNq1BtCR54nxTXsw9GSlI1-RrovkoF8G3zqMVzCDHwGN2CiYDA0th1ouvkR0jGL6e2DEJoODxFJkVFlB1a8diWAlNO6tAJ8ihegDQUUEU3Y-52biwXxdMHRyiep8zCtARCJIrH7KR1vge8NoJyO1JzQoQuNhoWS-V3u5WulsVcRWomhKuAUai5qp1exBgTfxGbN5-EDk_P4v1Yc2xWAKyWGorqGSZQ_dW0CjrLz_Cx3aXouq4JYTM3ahk",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -548,7 +548,7 @@
                              {
                                  "label":  "",
                                  "screens":  [
-                                                 "cineverse_admin_cinema_management"
+                                                 "netflix_admin_cinema_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrDFOYee97mc_gqrsQaosq2pwMkc5LT4BO82sRvVpjR82GbD1unerruYwUhtjAE7da9J1n3NCpspn-myAo7WB7ohBoIO60wz10_w_5RkluQkUvWduEAxJCDJAlmks5jloWaFsA9a1yK1yDd9Y3RRmk-st-lv6aZVpmhL0zcqAxIdy5r5UfBRPnFf0ashP1ftOfP4VSr7AaSF9Ixt9sEvs-jiuzWdZNNVnuUPo_mBFkyDMJM6OHwx7WuSk-VhcwA",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -556,7 +556,7 @@
                              {
                                  "label":  "",
                                  "screens":  [
-                                                 "cineverse_admin_cinema_management"
+                                                 "netflix_admin_cinema_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrDrGG9WPTS0wJHazOGWxFaK1yKZP_Y0xWMCDzIJl-O_X2Aw1iknMoN6390Vhzgg_KHUbGrmPRwjRxbuynKgN7DqBwF2yiL_XSYjHZbhjNIZxoZfbCOXzCsvSDMZ1lL2pbAO83oPN0NKp3AgvWOqggWAzKKRxvPqh0oq2yxjLk7uL4ky4Jsk9YakrDKTfi6E8VEzAwvLkNSZBKi7X_Q7EbldqDfxibVJw2rsYXc3UxGHsFqpq856OObAPFvmt3pR",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -564,7 +564,7 @@
                              {
                                  "label":  "",
                                  "screens":  [
-                                                 "cineverse_admin_cinema_management"
+                                                 "netflix_admin_cinema_management"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrC6pdafON_QDculsMzc49psfpr5zsEEwOiys4znimySKBNZvDzpKvO6EuYudhSQ0AVQrPHV-FJtfIjEvVg0XK1LY2uE2xHGxg0zKEUKv6BFBYFdlZnpHT_tba6qmn3bxHvq_zKWR-sWGqISh-1zTjtfypzWpYkkFMiSL13twYgHWhBTfWzySsI2LtiglKpuh39HBlLjxk3hbvPv505C1rd_v4SbbRNnpbDpK2k_1u_yxp6zLHsBQCSO32o45yhY3X61KQ",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"
@@ -572,7 +572,7 @@
                              {
                                  "label":  "Frost Line",
                                  "screens":  [
-                                                 "cineverse_admin_delete_movie"
+                                                 "netflix_admin_delete_movie"
                                              ],
                                  "url":  "https://lh3.googleusercontent.com/aida/ALJJyrBilBEXLejCk_3m8v3iWc_nA_E596oDj7akR0VdwDZPuvKbW4n-aBX9QRI_d0eNKW_wUySh4RFzbthF5GSAqoG6-GffHtJcwOX2OmqnTsghBrJxQmZ57l7lvuqhx1WrAykWf1hKZyryF825JPlxbk3mSlEHPP4pNb8BOHtQV7LdkBw6S_h8TxGv-5Eg-xiyB38qB0XcApnVmq6r3HSLjsMKm35jy3fYTw3U172-F1iTQAIP4GqlGyzGKM8",
                                  "reason":  "Google-hosted Stitch URL returned auth-gated text/html instead of image bytes"

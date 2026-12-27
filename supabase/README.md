@@ -1,6 +1,6 @@
-# CineVerse — Supabase Backend Setup & Migration Guide
+# Netflix — Supabase Backend Setup & Migration Guide
 
-CineVerse uses **Supabase** (PostgreSQL + Auth + Row Level Security + Storage + atomic RPC functions) with **PKR (Rs)** pricing.
+Netflix uses **Supabase** (PostgreSQL + Auth + Row Level Security + Storage + atomic RPC functions) with **PKR (Rs)** pricing.
 
 > **Security Rule:** Never paste real API keys, database passwords, or `service_role` keys into chat, source code, or GitHub. Frontend code uses **only** `VITE_SUPABASE_URL` and the public `VITE_SUPABASE_ANON_KEY`.
 
@@ -17,7 +17,7 @@ CineVerse uses **Supabase** (PostgreSQL + Auth + Row Level Security + Storage + 
 
 ## 2. Configure Local Environment Variables
 
-Create `D:\CineVerse\.env.local` (already ignored by `.gitignore`):
+Create `D:\Netflix\.env.local` (already ignored by `.gitignore`):
 
 ```env
 VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
@@ -46,7 +46,7 @@ Optional reference taxonomy (**zero fake customers or bookings**):
 
 ## 4. Promote the Single MVP Administrator
 
-1. Register your administrator account normally through the CineVerse app (or Supabase Auth → Users).
+1. Register your administrator account normally through the Netflix app (or Supabase Auth → Users).
 2. In **Supabase SQL Editor**, run once (replacing with your own admin email privately):
 
 ```sql

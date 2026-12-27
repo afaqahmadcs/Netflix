@@ -1,5 +1,5 @@
 -- ============================================================================
--- CineVerse — Migration 004: Supabase Storage Buckets & Policies
+-- Netflix — Migration 004: Supabase Storage Buckets & Policies
 -- Restricts uploads to JPEG/PNG/WebP (no SVG uploads to mitigate XSS risk).
 -- ============================================================================
 
@@ -14,16 +14,16 @@ ON CONFLICT (id) DO UPDATE SET
   file_size_limit = EXCLUDED.file_size_limit,
   allowed_mime_types = EXCLUDED.allowed_mime_types;
 
--- Public read access for all CineVerse media buckets
-DROP POLICY IF EXISTS "cineverse_media_public_read" ON storage.objects;
-CREATE POLICY "cineverse_media_public_read"
+-- Public read access for all Netflix media buckets
+DROP POLICY IF EXISTS "netflix_media_public_read" ON storage.objects;
+CREATE POLICY "netflix_media_public_read"
   ON storage.objects FOR SELECT
   TO anon, authenticated
   USING (bucket_id IN ('movie-artwork', 'cast-images', 'cinema-images', 'avatars'));
 
 -- Admin-only write/update/delete for catalog, cast, and cinema imagery
-DROP POLICY IF EXISTS "cineverse_catalog_admin_insert" ON storage.objects;
-CREATE POLICY "cineverse_catalog_admin_insert"
+DROP POLICY IF EXISTS "netflix_catalog_admin_insert" ON storage.objects;
+CREATE POLICY "netflix_catalog_admin_insert"
   ON storage.objects FOR INSERT
   TO authenticated
   WITH CHECK (
@@ -31,8 +31,8 @@ CREATE POLICY "cineverse_catalog_admin_insert"
     AND public.is_admin()
   );
 
-DROP POLICY IF EXISTS "cineverse_catalog_admin_update" ON storage.objects;
-CREATE POLICY "cineverse_catalog_admin_update"
+DROP POLICY IF EXISTS "netflix_catalog_admin_update" ON storage.objects;
+CREATE POLICY "netflix_catalog_admin_update"
   ON storage.objects FOR UPDATE
   TO authenticated
   USING (
@@ -44,8 +44,8 @@ CREATE POLICY "cineverse_catalog_admin_update"
     AND public.is_admin()
   );
 
-DROP POLICY IF EXISTS "cineverse_catalog_admin_delete" ON storage.objects;
-CREATE POLICY "cineverse_catalog_admin_delete"
+DROP POLICY IF EXISTS "netflix_catalog_admin_delete" ON storage.objects;
+CREATE POLICY "netflix_catalog_admin_delete"
   ON storage.objects FOR DELETE
   TO authenticated
   USING (
@@ -54,8 +54,8 @@ CREATE POLICY "cineverse_catalog_admin_delete"
   );
 
 -- Avatars: users can manage ONLY their own folder `<auth.uid()>/<filename>`
-DROP POLICY IF EXISTS "cineverse_avatars_owner_insert" ON storage.objects;
-CREATE POLICY "cineverse_avatars_owner_insert"
+DROP POLICY IF EXISTS "netflix_avatars_owner_insert" ON storage.objects;
+CREATE POLICY "netflix_avatars_owner_insert"
   ON storage.objects FOR INSERT
   TO authenticated
   WITH CHECK (
@@ -63,8 +63,8 @@ CREATE POLICY "cineverse_avatars_owner_insert"
     AND ((storage.foldername(name))[1] = auth.uid()::text OR public.is_admin())
   );
 
-DROP POLICY IF EXISTS "cineverse_avatars_owner_update" ON storage.objects;
-CREATE POLICY "cineverse_avatars_owner_update"
+DROP POLICY IF EXISTS "netflix_avatars_owner_update" ON storage.objects;
+CREATE POLICY "netflix_avatars_owner_update"
   ON storage.objects FOR UPDATE
   TO authenticated
   USING (
@@ -76,8 +76,8 @@ CREATE POLICY "cineverse_avatars_owner_update"
     AND ((storage.foldername(name))[1] = auth.uid()::text OR public.is_admin())
   );
 
-DROP POLICY IF EXISTS "cineverse_avatars_owner_delete" ON storage.objects;
-CREATE POLICY "cineverse_avatars_owner_delete"
+DROP POLICY IF EXISTS "netflix_avatars_owner_delete" ON storage.objects;
+CREATE POLICY "netflix_avatars_owner_delete"
   ON storage.objects FOR DELETE
   TO authenticated
   USING (
