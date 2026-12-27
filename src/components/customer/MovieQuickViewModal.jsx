@@ -241,9 +241,22 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
                 allow="autoplay; encrypted-media; picture-in-picture"
                 referrerPolicy="strict-origin-when-cross-origin"
                 onLoad={() => setHeroIframeLoaded(true)}
-                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  width: '100%',
+                  height: '100%',
+                  minWidth: '100%',
+                  minHeight: '100%',
+                  maxWidth: 'none',
+                  maxHeight: 'none',
+                  border: 0,
+                }}
                 className={cn(
-                  'pointer-events-none border-0 transition-opacity duration-500',
+                  'pointer-events-none transition-opacity duration-500',
                   heroIframeLoaded ? 'opacity-100' : 'opacity-0'
                 )}
               />
