@@ -21,16 +21,15 @@ import {
   sendYouTubeMuteCommand,
 } from '../../utils/youtube';
 import CastRow from './CastRow';
+import FullscreenTrailerPlayer from './FullscreenTrailerPlayer';
 import TitleArtwork from './TitleArtwork';
-import TrailerPlayer from './TrailerPlayer';
 
 /**
- * Dedicated mobile Title Details experience (<768px) matching uploaded
- * screenshots 1000659969.jpg & 1000659970.jpg:
- * - Full-width top 16:9 preview with floating back arrow + Mute toggle.
- * - Stacked full-width Play + secondary dark Watch on YouTube button.
- * - 4-icon action bar (My List, Like, Share, YouTube).
- * - Red top-bar tabs: Cast | Trailers & More | More Like This (3-col 2:3 poster grid).
+ * Dedicated mobile Title Details experience (<768px) matching uploaded Image 3:
+ * - Pure edge-to-edge 16:9 top video preview with NO duplicate navbar (only crisp back arrow + mute toggle).
+ * - Explicit full-box iframe sizing so video NEVER clips or shifts right.
+ * - Play / double-tap opens FullscreenTrailerPlayer directly.
+ * - Clean full-width Play + Watch on YouTube CTAs, synopsis, cast, 4-icon action bar, and red-accent tabs.
  */
 export default function MobileDetailsView({ title, related = [] }) {
   const navigate = useNavigate();
@@ -90,7 +89,6 @@ export default function MobileDetailsView({ title, related = [] }) {
     setActiveTrailerId(trailer.id);
     setShowFullPlayer(true);
     recordTrailerView(title.id, trailer.id);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleShare = async () => {
@@ -114,66 +112,83 @@ export default function MobileDetailsView({ title, related = [] }) {
   ];
 
   return (
-    <div className="flex w-full flex-col bg-[#141414] pb-6 text-white md:hidden">
-      {/* Top 16:9 Media Banner */}
-      <div className="relative aspect-video w-full overflow-hidden bg-black">
+    <div className="flex w-full flex-col bg-[#000000] pb-6 text-white md:hidden">
+      {/* Pure Mobile Back Bar (matches Image 3 — zero global hamburger navbar!) */}
+      <div className="sticky top-0 z-30 flex h-12 items-center justify-between bg-gradient-to-b from-black/95 to-black/70 px-3">
         <button
           type="button"
           onClick={() => navigate(-1)}
           aria-label="Go back"
-          className="absolute left-3 top-3 z-30 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full text-white transition active:scale-95 hover:bg-white/10"
         >
-          <ArrowLeft size={20} />
+          <ArrowLeft size={23} strokeWidth={2.2} />
         </button>
-
-        {showFullPlayer && activeTrailer ? (
-          <TrailerPlayer trailer={activeTrailer} titleName={title.title} />
-        ) : (
-          <>
-            <TitleArtwork
-              movie={title}
-              variant="banner"
-              loading="eager"
-              showFallbackTitle={false}
-              imgClassName="object-top"
-            />
-            {previewUrl && (
-              <iframe
-                ref={iframeRef}
-                key={previewUrl}
-                src={previewUrl}
-                width="100%"
-                height="100%"
-                tabIndex={-1}
-                title={`${title.title} preview`}
-                allow="autoplay; encrypted-media; picture-in-picture"
-                referrerPolicy="strict-origin-when-cross-origin"
-                onLoad={() => setIframeLoaded(true)}
-                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
-                className={cn(
-                  'pointer-events-none border-0 transition-opacity duration-500',
-                  iframeLoaded ? 'opacity-100' : 'opacity-0'
-                )}
-              />
-            )}
-            {previewUrl && (
-              <button
-                type="button"
-                onClick={toggleMute}
-                aria-label={isMuted ? 'Unmute preview' : 'Mute preview'}
-                className="absolute bottom-3 right-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/40 bg-black/55 text-white backdrop-blur-md"
-              >
-                {isMuted ? <VolumeX size={17} /> : <Volume2 size={17} />}
-              </button>
-            )}
-          </>
+        {hasTrailer && (
+          <button
+            type="button"
+            onClick={() => handlePlay(activeTrailer)}
+            className="rounded-full bg-white/12 px-3 py-1 text-[11.5px] font-semibold text-white/90"
+          >
+            Fullscreen
+          </button>
         )}
       </div>
 
-      {/* Info Block */}
-      <div className="space-y-3.5 px-3.5 pt-4">
-        <div className="space-y-1">
-          <h1 className="font-display text-[1.6rem] font-black leading-tight text-white">
+      {/* Full-Width 16:9 Media Stage (fixed full-width iframe — ZERO right-side gap!) */}
+      <div className="relative aspect-video w-full overflow-hidden bg-black">
+        <div className="absolute inset-0 h-full w-full">
+          <TitleArtwork
+            movie={title}
+            variant="banner"
+            loading="eager"
+            showFallbackTitle={false}
+            imgClassName="h-full w-full object-cover object-top"
+          />
+        </div>
+
+        {previewUrl && (
+          <iframe
+            ref={iframeRef}
+            key={previewUrl}
+            src={previewUrl}
+            tabIndex={-1}
+            title={`${title.title} preview`}
+            allow="autoplay; encrypted-media; picture-in-picture"
+            referrerPolicy="strict-origin-when-cross-origin"
+            onLoad={() => setIframeLoaded(true)}
+            className={cn(
+              'pointer-events-none absolute inset-0 h-full w-full border-0 transition-opacity duration-300',
+              iframeLoaded ? 'opacity-100' : 'opacity-0'
+            )}
+          />
+        )}
+
+        {/* Double-tap / double-click layer to jump straight into FullscreenTrailerPlayer */}
+        {hasTrailer && (
+          <button
+            type="button"
+            aria-label="Double tap to watch fullscreen"
+            onDoubleClick={() => handlePlay(activeTrailer)}
+            className="absolute inset-0 z-10 h-full w-full bg-transparent"
+          />
+        )}
+
+        {previewUrl && (
+          <button
+            type="button"
+            onClick={toggleMute}
+            aria-label={isMuted ? 'Unmute preview' : 'Mute preview'}
+            className="absolute bottom-3 right-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/40 bg-black/55 text-white backdrop-blur-md"
+          >
+            {isMuted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+          </button>
+        )}
+      </div>
+
+      {/* Info Block (matches Image 3 cleanly) */}
+      <div className="space-y-3.5 bg-[#0a0a0a] px-3.5 pt-4">
+        <div className="space-y-1.5">
+          <h1 className="font-display text-[1.7rem] font-black leading-tight text-white">
             {title.title}
           </h1>
           <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-[#bcbcc2]">
@@ -188,7 +203,7 @@ export default function MobileDetailsView({ title, related = [] }) {
           </div>
         </div>
 
-        {/* Stacked Full-Width CTAs (matches 1000659969.jpg) */}
+        {/* Stacked Full-Width CTAs */}
         <div className="flex flex-col gap-2.5">
           {hasTrailer ? (
             <button
@@ -197,7 +212,7 @@ export default function MobileDetailsView({ title, related = [] }) {
               className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[6px] bg-white text-[15px] font-bold text-[#141414] transition active:scale-[0.98]"
             >
               <Play size={18} fill="currentColor" />
-              Play Trailer
+              Play
             </button>
           ) : (
             <div className="flex h-11 w-full items-center justify-center gap-2 rounded-[6px] bg-white/10 text-[13.5px] font-medium text-[#d4d4d8]">
@@ -211,7 +226,7 @@ export default function MobileDetailsView({ title, related = [] }) {
               href={activeTrailer.youtubeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[6px] bg-[#2a2a2d] text-[14.5px] font-semibold text-white transition active:scale-[0.98]"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[6px] bg-[#262629] text-[14.5px] font-semibold text-white transition active:scale-[0.98]"
             >
               <ExternalLink size={16} />
               Watch on YouTube
@@ -232,7 +247,7 @@ export default function MobileDetailsView({ title, related = [] }) {
           </p>
         )}
 
-        {/* 4-Icon Action Bar (matches 1000659969.jpg) */}
+        {/* 4-Icon Action Bar */}
         <div className="grid grid-cols-4 gap-2 pt-2">
           <button
             type="button"
@@ -249,7 +264,7 @@ export default function MobileDetailsView({ title, related = [] }) {
             className="flex flex-col items-center gap-1.5 py-2 text-[#e5e5e7] active:scale-95"
           >
             <ThumbsUp size={21} fill={liked ? 'currentColor' : 'none'} />
-            <span className="text-[11px] font-medium text-[#bcbcc2]">Like</span>
+            <span className="text-[11px] font-medium text-[#bcbcc2]">Rate</span>
           </button>
 
           <button
@@ -280,9 +295,9 @@ export default function MobileDetailsView({ title, related = [] }) {
         </div>
       </div>
 
-      {/* Red Top-Indicator Horizontal Tab Strip (matches 1000659970.jpg) */}
-      <div className="mt-4 border-t border-white/10">
-        <div className="flex items-center gap-6 overflow-x-auto px-3.5 no-scrollbar">
+      {/* Red Top-Indicator Horizontal Tab Strip */}
+      <div className="mt-2 border-t border-white/10 bg-[#0a0a0a]">
+        <div className="no-scrollbar flex items-center gap-6 overflow-x-auto px-3.5">
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -304,7 +319,7 @@ export default function MobileDetailsView({ title, related = [] }) {
           })}
         </div>
 
-        <div className="px-3.5 pt-2">
+        <div className="px-3.5 pb-6 pt-2">
           {activeTab === 'cast' && title.castProfiles?.length > 0 && (
             <CastRow cast={title.castProfiles} title="" compact />
           )}
@@ -317,7 +332,7 @@ export default function MobileDetailsView({ title, related = [] }) {
                     key={t.id}
                     type="button"
                     onClick={() => handlePlay(t)}
-                    className="flex w-full items-center gap-3 rounded-[8px] bg-[#1e1e22] p-2 text-left active:scale-[0.99]"
+                    className="flex w-full items-center gap-3 rounded-[8px] bg-[#1b1b1f] p-2 text-left active:scale-[0.99]"
                   >
                     <div className="relative aspect-video w-[118px] shrink-0 overflow-hidden rounded-[6px] bg-black">
                       <TitleArtwork movie={title} src={t.thumbnailUrl} alt={t.title} variant="thumb" />
@@ -370,6 +385,15 @@ export default function MobileDetailsView({ title, related = [] }) {
           )}
         </div>
       </div>
+
+      {/* Fullscreen Cinema Player (works seamlessly on double-tap & Play button!) */}
+      {showFullPlayer && activeTrailer && (
+        <FullscreenTrailerPlayer
+          trailer={activeTrailer}
+          titleName={title.title}
+          onClose={() => setShowFullPlayer(false)}
+        />
+      )}
     </div>
   );
 }
