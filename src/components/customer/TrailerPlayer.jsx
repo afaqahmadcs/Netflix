@@ -53,8 +53,24 @@ export default function TrailerPlayer({ trailer, titleName, autoFocusNotice = fa
             <iframe
               key={videoId}
               src={embedUrl}
+              width="100%"
+              height="100%"
               title={trailer.title || `${titleName || 'Netflix'} trailer`}
-              className="h-full w-full border-0"
+              className="border-0"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                width: '100%',
+                height: '100%',
+                minWidth: '100%',
+                minHeight: '100%',
+                maxWidth: 'none',
+                maxHeight: 'none',
+                border: 0,
+              }}
               loading="eager"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               referrerPolicy="strict-origin-when-cross-origin"

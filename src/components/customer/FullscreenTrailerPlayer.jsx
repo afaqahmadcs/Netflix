@@ -83,16 +83,31 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying, speedOpen, reportOpen]);
 
-  // Request browser fullscreen on mount
+  // Request browser fullscreen on mount (+ optional landscape unlock on exit)
   useEffect(() => {
     const el = containerRef.current;
     if (el?.requestFullscreen && !document.fullscreenElement) {
       el.requestFullscreen().catch(() => {});
     }
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onFsChange = () => {
+      const active = Boolean(document.fullscreenElement);
+      setIsFullscreen(active);
+      if (!active) {
+        try {
+          window.screen?.orientation?.unlock?.();
+        } catch {
+          // Ignore unsupported orientation API
+        }
+      }
+    };
     document.addEventListener('fullscreenchange', onFsChange);
     return () => {
       document.removeEventListener('fullscreenchange', onFsChange);
+      try {
+        window.screen?.orientation?.unlock?.();
+      } catch {
+        // Ignore unsupported orientation API
+      }
       if (document.fullscreenElement) {
         document.exitFullscreen?.().catch(() => {});
       }
@@ -214,8 +229,22 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
   const toggleFullscreen = () => {
     const el = containerRef.current;
     if (!document.fullscreenElement) {
-      el?.requestFullscreen?.().catch(() => {});
+      const req = el?.requestFullscreen?.();
+      if (req && typeof req.then === 'function') {
+        req
+          .then(() => {
+            if (typeof window !== 'undefined' && window.innerWidth < 900) {
+              window.screen?.orientation?.lock?.('landscape').catch(() => {});
+            }
+          })
+          .catch(() => {});
+      }
     } else {
+      try {
+        window.screen?.orientation?.unlock?.();
+      } catch {
+        // Ignore unsupported orientation API
+      }
       document.exitFullscreen?.().catch(() => {});
     }
     pokeControls();
@@ -235,7 +264,7 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
         e.stopPropagation();
         pokeControls();
       }}
-      className="fixed inset-0 z-[110] flex select-none flex-col bg-black text-white overflow-hidden"
+      className="fixed inset-0 z-[110] flex h-[100dvh] w-full select-none flex-col overflow-hidden bg-black text-white"
     >
       {/* Full-Bleed Video Layer */}
       {isBlocked ? (
@@ -260,7 +289,7 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
           )}
         </div>
       ) : (
-        <div className="relative h-full w-full flex-1 bg-black">
+        <div className="relative h-full min-h-0 w-full flex-1 overflow-hidden bg-black">
           <iframe
             ref={iframeRef}
             key={videoId}
@@ -268,15 +297,22 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
             width="100%"
             height="100%"
             title={trailer?.title || `${titleName} trailer`}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+            allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
             onLoad={handleIframeLoad}
             style={{
               position: 'absolute',
               top: 0,
               left: 0,
+              right: 0,
+              bottom: 0,
               width: '100%',
               height: '100%',
+              minWidth: '100%',
+              minHeight: '100%',
+              maxWidth: 'none',
+              maxHeight: 'none',
               border: 0,
             }}
             className="pointer-events-none"
@@ -298,23 +334,28 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
         </div>
       )}
 
-      {/* Top Gradient + Overlay Controls (Back arrow + Flag) */}
+      {/* Top Gradient + Overlay Controls (Back arrow + Mobile Title + Flag) */}
       <div
         className={cn(
-          'pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-gradient-to-b from-black/80 via-black/35 to-transparent px-5 pb-12 pt-5 transition-opacity duration-300 sm:px-7',
+          'pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-black/85 via-black/40 to-transparent px-4 pb-12 pt-[max(1rem,env(safe-area-inset-top))] transition-opacity duration-300 sm:px-7 sm:pt-5',
           controlsVisible ? 'opacity-100' : 'opacity-0'
         )}
       >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Exit fullscreen player"
-          className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full text-white transition-transform hover:scale-110 hover:bg-white/10"
-        >
-          <ArrowLeft size={28} strokeWidth={2.2} />
-        </button>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Exit fullscreen player"
+            className="pointer-events-auto inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition-transform hover:scale-110 hover:bg-white/10 sm:h-11 sm:w-11"
+          >
+            <ArrowLeft size={26} strokeWidth={2.2} />
+          </button>
+          <p className="truncate text-[15px] font-semibold text-white drop-shadow sm:hidden">
+            {titleName || trailer?.title}
+          </p>
+        </div>
 
-        <div className="pointer-events-auto relative flex items-center gap-2">
+        <div className="pointer-events-auto relative flex shrink-0 items-center gap-2">
           {watchUrl && (
             <a
               href={watchUrl}
@@ -331,13 +372,13 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
             type="button"
             onClick={() => setReportOpen((prev) => !prev)}
             aria-label="Playback help or report issue"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white transition-transform hover:scale-110 hover:bg-white/10"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white transition-transform hover:scale-110 hover:bg-white/10 sm:h-11 sm:w-11"
           >
-            <Flag size={23} strokeWidth={2} />
+            <Flag size={22} strokeWidth={2} />
           </button>
 
           {reportOpen && (
-            <div className="absolute right-0 top-13 w-64 rounded-xl border border-white/15 bg-[#1b1b1d]/95 p-3.5 text-[13px] shadow-2xl backdrop-blur-md">
+            <div className="absolute right-0 top-14 w-64 rounded-xl border border-white/15 bg-[#1b1b1d]/95 p-3.5 text-[13px] shadow-2xl backdrop-blur-md">
               <p className="font-semibold text-white">Playback issue?</p>
               <p className="mt-1 text-[12px] leading-relaxed text-[#b3b3b3]">
                 If YouTube shows an embed error or sign-in prompt, open the trailer directly on YouTube.
@@ -357,16 +398,16 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
         </div>
       </div>
 
-      {/* Bottom Gradient + Cinema Controls Bar (matches Screenshot 2) */}
+      {/* Bottom Gradient + Cinema Controls Bar */}
       {!isBlocked && (
         <div
           className={cn(
-            'absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-5 pb-5 pt-16 transition-opacity duration-300 sm:px-7 sm:pb-6',
+            'absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/92 via-black/55 to-transparent px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-16 transition-opacity duration-300 sm:px-7 sm:pb-6',
             controlsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
           )}
         >
           {/* Red Scrubber Progress Bar + Time */}
-          <div className="mb-3.5 flex items-center gap-3">
+          <div className="mb-3 flex items-center gap-3 sm:mb-3.5">
             <div
               onClick={handleScrub}
               role="slider"
@@ -391,17 +432,17 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
             </span>
           </div>
 
-          {/* Main Control Row */}
-          <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 sm:gap-5">
+          {/* Main Control Row (even spread on mobile, 3-column centered title on laptop) */}
+          <div className="flex items-center justify-between gap-2 sm:grid sm:grid-cols-[auto_1fr_auto] sm:gap-5">
             {/* Left Controls */}
-            <div className="flex items-center gap-2 sm:gap-4">
+            <div className="flex items-center gap-1.5 sm:gap-4">
               <button
                 type="button"
                 onClick={togglePlay}
                 aria-label={isPlaying ? 'Pause' : 'Play'}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white transition-transform hover:scale-110 hover:bg-white/10"
               >
-                {isPlaying ? <Pause size={26} fill="currentColor" /> : <Play size={26} fill="currentColor" />}
+                {isPlaying ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" />}
               </button>
 
               <button
@@ -410,7 +451,7 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
                 aria-label="Rewind 10 seconds"
                 className="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-white transition-transform hover:scale-110 hover:bg-white/10"
               >
-                <RotateCcw size={24} strokeWidth={1.9} />
+                <RotateCcw size={23} strokeWidth={1.9} />
                 <span className="pointer-events-none absolute text-[9px] font-bold">10</span>
               </button>
 
@@ -420,7 +461,7 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
                 aria-label="Forward 10 seconds"
                 className="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-white transition-transform hover:scale-110 hover:bg-white/10"
               >
-                <RotateCw size={24} strokeWidth={1.9} />
+                <RotateCw size={23} strokeWidth={1.9} />
                 <span className="pointer-events-none absolute text-[9px] font-bold">10</span>
               </button>
 
@@ -430,17 +471,17 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
                 aria-label={isMuted ? 'Unmute' : 'Mute'}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white transition-transform hover:scale-110 hover:bg-white/10"
               >
-                {isMuted ? <VolumeX size={24} /> : <Volume2 size={24} />}
+                {isMuted ? <VolumeX size={23} /> : <Volume2 size={23} />}
               </button>
             </div>
 
-            {/* Center Title */}
-            <p className="truncate text-center text-[14.5px] font-semibold text-white/95 sm:text-[16px]">
+            {/* Center Title (desktop/laptop only — shown in top bar on mobile!) */}
+            <p className="hidden truncate text-center text-[15px] font-semibold text-white/95 sm:block sm:text-[16px]">
               {titleName || trailer?.title}
             </p>
 
             {/* Right Controls */}
-            <div className="relative flex items-center gap-2 sm:gap-4">
+            <div className="relative flex items-center gap-1.5 sm:gap-4">
               <button
                 type="button"
                 onClick={toggleCaptions}

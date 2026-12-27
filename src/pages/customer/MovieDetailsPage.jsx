@@ -147,7 +147,7 @@ export default function MovieDetailsPage() {
     if (!trailer) return;
     setActiveTrailerId(trailer.id);
     recordTrailerView(title.id, trailer.id);
-    trailerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setModalPlayer({ movie: title, trailer });
   };
 
   return (
