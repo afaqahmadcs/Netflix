@@ -98,6 +98,23 @@ export default function ProfileSelectionPage() {
     navigate(ROUTES.HOME, { replace: true });
   };
 
+  const handlePinChange = (raw) => {
+    const digits = raw.replace(/\D/g, '').slice(0, 4);
+    setPinInput(digits);
+    if (pinError) setPinError('');
+
+    if (pinTarget && digits.length === 4) {
+      if (digits === pinTarget.pin) {
+        setSelectedProfile(pinTarget.id, userId);
+        setPinTarget(null);
+        navigate(ROUTES.HOME, { replace: true });
+      } else {
+        setPinError('Incorrect PIN. Please try again.');
+        window.setTimeout(() => setPinInput(''), 180);
+      }
+    }
+  };
+
   const handlePinSubmit = (e) => {
     e.preventDefault();
     if (!pinTarget) return;
@@ -425,10 +442,13 @@ export default function ProfileSelectionPage() {
               autoFocus
               maxLength={4}
               value={pinInput}
-              onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              onChange={(e) => handlePinChange(e.target.value)}
               placeholder="••••"
               className="mt-5 w-44 rounded-lg border border-white/25 bg-[#111] px-4 py-3 text-center text-2xl tracking-[0.45em] text-white focus:border-white focus:outline-none"
             />
+            <p className="mt-2.5 text-[12px] text-[#a1a1aa]">
+              Automatically unlocks when you enter the correct 4-digit PIN.
+            </p>
             {pinError && <p className="mt-3 text-[13px] text-[#f87171]">{pinError}</p>}
             <button
               type="submit"
