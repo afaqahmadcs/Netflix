@@ -108,6 +108,8 @@ export function buildYouTubeFullscreenEmbedUrl(videoId) {
     mute: '0',
     controls: '0',
     rel: '0',
+    loop: '1',
+    playlist: clean,
     modestbranding: '1',
     playsinline: '1',
     iv_load_policy: '3',

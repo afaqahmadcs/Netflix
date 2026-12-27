@@ -269,7 +269,21 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             referrerPolicy="strict-origin-when-cross-origin"
             onLoad={handleIframeLoad}
-            className="h-full w-full border-0"
+            className="pointer-events-none h-full w-full border-0"
+          />
+          {/* Clean click shield so tapping toggles Play/Pause via our bar without popping YouTube's pause shelf */}
+          <button
+            type="button"
+            aria-label={isPlaying ? 'Pause trailer' : 'Play trailer'}
+            onClick={(e) => {
+              e.stopPropagation();
+              togglePlay();
+            }}
+            onDoubleClick={(e) => {
+              e.stopPropagation();
+              toggleFullscreen();
+            }}
+            className="absolute inset-0 z-10 cursor-pointer bg-transparent"
           />
         </div>
       )}
