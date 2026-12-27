@@ -20,14 +20,51 @@ export function formatCurrency(amount, { code = false } = {}) {
 
 /**
  * Format duration in minutes as "2h 24m".
+ * Returns empty string when minutes are missing or invalid.
  */
 export function formatDuration(minutes) {
-  const total = Number(minutes) || 0;
-  const hrs = Math.floor(total / 60);
-  const mins = total % 60;
+  const total = Number(minutes);
+  if (!Number.isFinite(total) || total <= 0) return '';
+  const rounded = Math.round(total);
+  const hrs = Math.floor(rounded / 60);
+  const mins = rounded % 60;
   if (!hrs) return `${mins}m`;
   if (!mins) return `${hrs}h`;
   return `${hrs}h ${mins}m`;
+}
+
+export const CONTENT_TYPE_LABELS = {
+  movie: 'Movie',
+  web_series: 'Web Series',
+  tv_show: 'TV Show',
+  documentary: 'Documentary',
+  anime: 'Anime',
+  special: 'Special',
+};
+
+export const TRAILER_TYPE_LABELS = {
+  official_trailer: 'Official Trailer',
+  teaser: 'Teaser',
+  clip: 'Clip',
+  featurette: 'Featurette',
+  recap: 'Recap',
+};
+
+export const EMBED_STATUS_META = {
+  embeddable: { label: 'Verified Playable', variant: 'success' },
+  unverified: { label: 'Unverified', variant: 'warning' },
+  restricted: { label: 'Restricted Embed', variant: 'danger' },
+  unavailable: { label: 'Unavailable', variant: 'danger' },
+};
+
+export function formatContentType(type) {
+  if (!type) return 'Title';
+  return CONTENT_TYPE_LABELS[type] || String(type).replace(/_/g, ' ');
+}
+
+export function formatTrailerType(type) {
+  if (!type) return 'Trailer';
+  return TRAILER_TYPE_LABELS[type] || String(type).replace(/_/g, ' ');
 }
 
 /**

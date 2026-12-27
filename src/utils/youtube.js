@@ -36,14 +36,82 @@ export function extractYouTubeVideoId(rawUrl) {
   }
 }
 
+export function isValidYouTubeVideoId(videoId) {
+  return typeof videoId === 'string' && YOUTUBE_ID_RE.test(videoId.trim());
+}
+
 export function buildYouTubeEmbedUrl(videoId) {
-  if (!videoId || !YOUTUBE_ID_RE.test(videoId)) return null;
-  return `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1`;
+  const clean = typeof videoId === 'string' ? videoId.trim() : '';
+  if (!isValidYouTubeVideoId(clean)) return null;
+  return `https://www.youtube-nocookie.com/embed/${clean}?rel=0&modestbranding=1&autoplay=1`;
+}
+
+/**
+ * Chromeless muted autoplay embed URL for Netflix-style hover & modal hero previews.
+ * Uses enablejsapi=1 so our Mute/Unmute circular toggle can command the iframe via postMessage.
+ */
+export function buildYouTubePreviewEmbedUrl(videoId, { muted = true, loop = true } = {}) {
+  const clean = typeof videoId === 'string' ? videoId.trim() : '';
+  if (!isValidYouTubeVideoId(clean)) return null;
+  const params = new URLSearchParams({
+    autoplay: '1',
+    mute: muted ? '1' : '0',
+    controls: '0',
+    rel: '0',
+    modestbranding: '1',
+    playsinline: '1',
+    disablekb: '1',
+    fs: '0',
+    iv_load_policy: '3',
+    enablejsapi: '1',
+  });
+  if (loop) {
+    params.set('loop', '1');
+    params.set('playlist', clean);
+  }
+  return `https://www.youtube-nocookie.com/embed/${clean}?${params.toString()}`;
+}
+
+/**
+ * Send a player command (mute, unMute, pauseVideo, playVideo) to an active YouTube iframe without reloading it.
+ */
+export function sendYouTubeCommand(iframeEl, func) {
+  try {
+    iframeEl?.contentWindow?.postMessage(
+      JSON.stringify({
+        event: 'command',
+        func,
+        args: [],
+      }),
+      'https://www.youtube-nocookie.com'
+    );
+  } catch {
+    // Ignore cross-origin messaging errors gracefully
+  }
+}
+
+/**
+ * Send a mute/unmute command to an active YouTube iframe without reloading it.
+ */
+export function sendYouTubeMuteCommand(iframeEl, shouldMute) {
+  sendYouTubeCommand(iframeEl, shouldMute ? 'mute' : 'unMute');
 }
 
 export function buildYouTubeWatchUrl(videoId) {
-  if (!videoId || !YOUTUBE_ID_RE.test(videoId)) return null;
-  return `https://www.youtube.com/watch?v=${videoId}`;
+  const clean = typeof videoId === 'string' ? videoId.trim() : '';
+  if (!isValidYouTubeVideoId(clean)) return null;
+  return `https://www.youtube.com/watch?v=${clean}`;
+}
+
+export function buildYouTubeThumbnailUrl(videoId, quality = 'hqdefault') {
+  const clean = typeof videoId === 'string' ? videoId.trim() : '';
+  if (!isValidYouTubeVideoId(clean)) return null;
+  const safeQuality = ['default', 'mqdefault', 'hqdefault', 'sddefault', 'maxresdefault'].includes(
+    quality
+  )
+    ? quality
+    : 'hqdefault';
+  return `https://i.ytimg.com/vi/${clean}/${safeQuality}.jpg`;
 }
 
 export function isValidHttpUrl(rawUrl) {
