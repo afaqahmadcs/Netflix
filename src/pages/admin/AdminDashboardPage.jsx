@@ -1,122 +1,152 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  AlertCircle,
   AlertTriangle,
-  CalendarClock,
-  CheckCircle2,
+  ArrowUpRight,
   Clapperboard,
   Clock,
-  Eye,
   Film,
-  ImageOff,
-  Layers,
-  MessageSquareWarning,
   Pencil,
-  Plus,
   RefreshCw,
-  ShieldAlert,
-  Tags,
+  Tag,
   Users,
 } from 'lucide-react';
-import { Badge, Button, EmptyState } from '../../components/common';
-import { StatCard } from '../../components/admin';
-import { useEngagement } from '../../context/EngagementContext';
 import {
   fetchAdminDashboardMetrics,
   fetchAdminTitles,
   fetchAdminTrailerHistory,
   fetchEmbedStatusBreakdown,
 } from '../../services/adminService';
-import { buildAdminMovieEditPath, ROUTES } from '../../routes/routePaths';
-import { cn, formatContentType } from '../../utils/formatters';
+import { ROUTES, buildAdminMovieEditPath } from '../../routes/routePaths';
+import { cn } from '../../utils/formatters';
 
-const STATUS_BADGE = {
-  published: { variant: 'success', label: 'Published' },
-  upcoming: { variant: 'info', label: 'Upcoming' },
-  draft: { variant: 'default', label: 'Draft' },
-  archived: { variant: 'warning', label: 'Archived' },
+const TYPE_META = {
+  movie: { label: 'Movies', color: '#E50914' },
+  web_series: { label: 'Web Series', color: '#3b82f6' },
+  anime: { label: 'Anime', color: '#a855f7' },
+  tv_show: { label: 'TV Shows', color: '#14b8a6' },
+  documentary: { label: 'Documentaries', color: '#f59e0b' },
+  special: { label: 'Specials', color: '#ec4899' },
 };
 
-const EMBED_ROWS = [
-  { key: 'embeddable', label: 'Embeddable', bar: 'bg-emerald-500', text: 'text-emerald-300' },
-  { key: 'unverified', label: 'Unverified', bar: 'bg-amber-400', text: 'text-amber-300' },
-  { key: 'restricted', label: 'Restricted', bar: 'bg-orange-500', text: 'text-orange-300' },
-  { key: 'unavailable', label: 'Unavailable', bar: 'bg-[#E50914]', text: 'text-red-300' },
-];
+function DonutChart({ segments = [], total = 0 }) {
+  const radius = 56;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+
+  return (
+    <div className="relative flex h-[156px] w-[156px] shrink-0 items-center justify-center">
+      <svg viewBox="0 0 144 144" className="h-full w-full -rotate-90">
+        <circle cx="72" cy="72" r={radius} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="16" />
+        {total > 0 &&
+          segments.map((seg) => {
+            const pct = seg.value / total;
+            const dash = Math.max(0, pct * circumference);
+            const currentOffset = offset;
+            offset += dash;
+            return (
+              <circle
+                key={seg.key}
+                cx="72"
+                cy="72"
+                r={radius}
+                fill="none"
+                stroke={seg.color}
+                strokeWidth="16"
+                strokeDasharray={`${dash} ${circumference - dash}`}
+                strokeDashoffset={-currentOffset}
+                strokeLinecap="butt"
+              />
+            );
+          })}
+      </svg>
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="text-[28px] font-black leading-none tabular-nums text-white">{total}</span>
+        <span className="mt-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#9ca3af]">
+          Titles
+        </span>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminDashboardPage() {
-  const { user } = useEngagement();
   const [metrics, setMetrics] = useState(null);
-  const [embeds, setEmbeds] = useState(null);
-  const [titles, setTitles] = useState([]);
-  const [history, setHistory] = useState([]);
+  const [embedStats, setEmbedStats] = useState(null);
+  const [publishedTitles, setPublishedTitles] = useState([]);
+  const [recentViews, setRecentViews] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState('');
 
-  const loadDashboard = useCallback(async () => {
+  const loadAll = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setError('');
     const [mRes, eRes, tRes, hRes] = await Promise.all([
       fetchAdminDashboardMetrics(),
       fetchEmbedStatusBreakdown(),
-      fetchAdminTitles({ limit: 200 }),
-      fetchAdminTrailerHistory({ limit: 8 }),
+      fetchAdminTitles({ status: 'published', limit: 6 }),
+      fetchAdminTrailerHistory({ limit: 6 }),
     ]);
 
     if (mRes.error) {
       setError(mRes.error.message || 'Unable to load dashboard metrics.');
-      setLoading(false);
-      return;
+    } else {
+      setMetrics(mRes.data);
     }
-
-    setMetrics(mRes.data);
-    setEmbeds(eRes.data || { total: 0, active: 0, unverified: 0, embeddable: 0, restricted: 0, unavailable: 0 });
-    setTitles(tRes.data || []);
-    setHistory(hRes.data || []);
+    if (eRes.data) setEmbedStats(eRes.data);
+    if (tRes.data) setPublishedTitles(tRes.data);
+    if (hRes.data) setRecentViews(hRes.data);
     setLoading(false);
   }, []);
 
   useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+    loadAll();
+  }, [loadAll]);
 
-  const healthStats = useMemo(() => {
-    let missingTrailers = 0;
-    let missingArtwork = 0;
-    let missingSynopsis = 0;
-    let missingGenres = 0;
-
-    for (const item of titles) {
-      if (!item.trailers?.length) missingTrailers += 1;
-      if (!item.backdrop_url && !item.poster_url) missingArtwork += 1;
-      if (!item.synopsis?.trim() && !item.short_description?.trim()) missingSynopsis += 1;
-      if (!item.movie_genres?.length) missingGenres += 1;
-    }
-    return { missingTrailers, missingArtwork, missingSynopsis, missingGenres };
-  }, [titles]);
-
-  const typeEntries = useMemo(() => {
+  const typeSegments = useMemo(() => {
     const raw = metrics?.titles_by_type || {};
     return Object.entries(raw)
-      .map(([type, count]) => ({ type, label: formatContentType(type), count: Number(count) || 0 }))
-      .sort((a, b) => b.count - a.count);
+      .filter(([, count]) => Number(count) > 0)
+      .map(([key, count]) => ({
+        key,
+        label: TYPE_META[key]?.label || key,
+        color: TYPE_META[key]?.color || '#6b7280',
+        value: Number(count),
+      }))
+      .sort((a, b) => b.value - a.value);
   }, [metrics]);
 
-  const recentTitles = useMemo(() => titles.slice(0, 8), [titles]);
-  const totalTitles = Number(metrics?.total_movies) || 0;
+  const typeTotal = typeSegments.reduce((sum, s) => sum + s.value, 0);
+
+  const healthItems = useMemo(() => {
+    if (!embedStats) return [];
+    return [
+      { key: 'embeddable', label: 'Embeddable', value: embedStats.embeddable || 0, color: '#10b981', text: 'text-emerald-400' },
+      { key: 'unverified', label: 'Unverified', value: embedStats.unverified || 0, color: '#f59e0b', text: 'text-amber-400' },
+      { key: 'restricted', label: 'Restricted', value: embedStats.restricted || 0, color: '#f97316', text: 'text-orange-400' },
+      { key: 'unavailable', label: 'Unavailable', value: embedStats.unavailable || 0, color: '#ef4444', text: 'text-red-400' },
+    ];
+  }, [embedStats]);
+
+  const todayLabel = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
 
   if (loading) {
     return (
-      <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-        <div className="nf-shimmer h-32 rounded-2xl" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="nf-shimmer h-28 rounded-xl" />
+      <div className="space-y-6 p-4 pb-16 sm:p-6 lg:p-8">
+        <div className="h-14 w-64 animate-pulse rounded-xl bg-white/[0.05]" />
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-28 animate-pulse rounded-2xl bg-white/[0.05]" />
           ))}
         </div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="nf-shimmer h-64 rounded-xl" />
-          <div className="nf-shimmer h-64 rounded-xl" />
+          <div className="h-64 animate-pulse rounded-2xl bg-white/[0.05]" />
+          <div className="h-64 animate-pulse rounded-2xl bg-white/[0.05]" />
         </div>
       </div>
     );
@@ -125,350 +155,310 @@ export default function AdminDashboardPage() {
   if (error) {
     return (
       <div className="flex min-h-[65vh] items-center justify-center p-6">
-        <EmptyState
-          icon={ShieldAlert}
-          title="Unable to load dashboard"
-          description={error}
-          className="max-w-lg"
-          action={
-            <Button variant="primary" size="md" className="rounded-full" onClick={loadDashboard}>
-              <RefreshCw size={16} />
-              Retry
-            </Button>
-          }
-        />
+        <div className="max-w-md rounded-2xl border border-red-500/30 bg-[#121417] p-8 text-center">
+          <AlertCircle size={32} className="mx-auto text-red-400" />
+          <h2 className="mt-3 text-[18px] font-bold text-white">Couldn&apos;t load dashboard</h2>
+          <p className="mt-1 text-[13.5px] text-[#a1a1aa]">{error}</p>
+          <button
+            type="button"
+            onClick={loadAll}
+            className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#E50914] px-5 py-2 text-[13px] font-semibold text-white hover:bg-[#f6121d]"
+          >
+            <RefreshCw size={14} />
+            Retry
+          </button>
+        </div>
       </div>
     );
   }
 
+  const kpis = [
+    {
+      label: 'Published Titles',
+      value: metrics?.published_movies ?? 0,
+      hint: `${metrics?.total_genres ?? 0} genres · ${metrics?.total_industries ?? 0} industries`,
+      icon: Film,
+      accent: 'text-[#E50914] bg-[#E50914]/15',
+      to: ROUTES.ADMIN_MOVIES,
+    },
+    {
+      label: 'Active Trailers',
+      value: embedStats?.active ?? 0,
+      hint: `${metrics?.total_trailers ?? 0} total YouTube links`,
+      icon: Clapperboard,
+      accent: 'text-emerald-400 bg-emerald-500/15',
+      to: ROUTES.ADMIN_TRAILERS,
+    },
+    {
+      label: 'Needs Review',
+      value: (embedStats?.unverified ?? 0) + (embedStats?.restricted ?? 0) + (embedStats?.unavailable ?? 0),
+      hint: `${embedStats?.unverified ?? 0} unverified embeds`,
+      icon: AlertTriangle,
+      accent: 'text-amber-400 bg-amber-500/15',
+      to: ROUTES.ADMIN_TRAILERS,
+    },
+    {
+      label: 'Registered Users',
+      value: metrics?.total_customers ?? 0,
+      hint: `${metrics?.pending_reviews ?? 0} pending reviews`,
+      icon: Users,
+      accent: 'text-sky-400 bg-sky-500/15',
+      to: ROUTES.ADMIN_CUSTOMERS,
+    },
+  ];
+
+  const quickActions = [
+    { label: 'Manage Titles', sub: 'Edit & publish', to: ROUTES.ADMIN_MOVIES, icon: Film },
+    { label: 'Audit Trailers', sub: 'Check embeds', to: ROUTES.ADMIN_TRAILERS, icon: Clapperboard },
+    { label: 'Genres & OTT', sub: 'Edit categories', to: ROUTES.ADMIN_TAXONOMY, icon: Tag },
+    { label: 'Manage Users', sub: 'Roles & status', to: ROUTES.ADMIN_CUSTOMERS, icon: Users },
+  ];
+
   return (
-    <div className="space-y-8 p-4 pb-16 sm:p-6 lg:p-8">
-      {/* Cinematic Overview Banner */}
-      <section
-        className="relative overflow-hidden rounded-2xl border border-white/[0.08] p-6 sm:p-8"
-        style={{
-          background:
-            'radial-gradient(ellipse 80% 100% at 85% 0%, rgba(229, 9, 20, 0.24) 0%, rgba(19, 26, 29, 0.85) 45%, #141414 100%)',
-        }}
-      >
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#e5e5e7]">
-              Control Center
-            </span>
-            <h1 className="font-display text-[1.85rem] font-black tracking-tight text-white sm:text-[2.25rem]">
-              Dashboard Overview
-            </h1>
-            <p className="max-w-xl text-[14px] text-[#bcbcc2]">
-              Live catalog metrics, trailer embed health, and recent activity for{' '}
-              <span className="font-medium text-white">{user?.email || 'Administrator'}</span>.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              variant="outline"
-              size="sm"
-              className="rounded-full border-white/20 bg-black/35 px-4"
-              onClick={loadDashboard}
-            >
-              <RefreshCw size={14} />
-              Refresh
-            </Button>
-            <Link to={ROUTES.ADMIN_MOVIE_NEW}>
-              <Button variant="primary" size="sm" className="rounded-full px-5">
-                <Plus size={15} />
-                Add Title
-              </Button>
-            </Link>
-          </div>
+    <div className="space-y-6 p-4 pb-16 sm:p-6 lg:p-8">
+      {/* Clean Minimal Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-[12px] font-medium text-[#9ca3af]">{todayLabel}</p>
+          <h1 className="mt-0.5 text-[28px] font-bold tracking-tight text-white sm:text-[32px]">
+            Overview
+          </h1>
         </div>
-      </section>
+        <button
+          type="button"
+          onClick={loadAll}
+          className="inline-flex h-9 items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-4 text-[13px] font-medium text-[#e5e5e7] transition-colors hover:bg-white/[0.1] hover:text-white"
+        >
+          <RefreshCw size={14} />
+          Refresh
+        </button>
+      </div>
 
-      {/* Primary KPI Grid (100% Live Supabase Metrics) */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <StatCard
-          label="Total Titles"
-          value={totalTitles}
-          subtext={`${metrics?.total_genres || 0} genres · ${metrics?.total_industries || 0} industries`}
-          icon={Film}
-          accent="red"
-        />
-        <StatCard
-          label="Published"
-          value={metrics?.published_movies || 0}
-          subtext="Visible across Home, Search & Shorts"
-          icon={CheckCircle2}
-          accent="emerald"
-        />
-        <StatCard
-          label="Upcoming"
-          value={metrics?.upcoming_movies || 0}
-          subtext="Scheduled preview titles"
-          icon={CalendarClock}
-          accent="sky"
-        />
-        <StatCard
-          label="Total Trailers"
-          value={metrics?.total_trailers || 0}
-          subtext={`${embeds?.active || 0} active YouTube links`}
-          icon={Clapperboard}
-          accent="slate"
-        />
-        <StatCard
-          label="Unverified Embeds"
-          value={embeds?.unverified || 0}
-          subtext="Pending browser playback audit"
-          icon={AlertTriangle}
-          accent="amber"
-        />
-        <StatCard
-          label="Registered Users"
-          value={metrics?.total_customers || 0}
-          subtext={`${metrics?.pending_reviews || 0} pending review${metrics?.pending_reviews === 1 ? '' : 's'}`}
-          icon={Users}
-          accent="slate"
-        />
-      </section>
+      {/* Sleek 4-Column KPI Strip */}
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4 lg:gap-4">
+        {kpis.map(({ label, value, hint, icon: Icon, accent, to }) => (
+          <Link
+            key={label}
+            to={to}
+            className="group relative flex flex-col justify-between rounded-2xl border border-white/[0.07] bg-[#111316] p-4 transition-all duration-200 hover:border-white/20 hover:bg-[#15181c] sm:p-5"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-[12.5px] font-medium text-[#9ca3af]">{label}</span>
+              <span className={cn('inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', accent)}>
+                <Icon size={16} />
+              </span>
+            </div>
+            <div className="mt-3">
+              <p className="text-[30px] font-bold leading-none tracking-tight tabular-nums text-white sm:text-[34px]">
+                {value}
+              </p>
+              <p className="mt-2 flex items-center justify-between gap-2 text-[11.5px] text-[#71717a]">
+                <span className="truncate">{hint}</span>
+                <ArrowUpRight size={13} className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
+              </p>
+            </div>
+          </Link>
+        ))}
+      </div>
 
-      {/* Analytics Row: Content Breakdown + Trailer Embed Health */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Titles by Content Type */}
-        <div className="rounded-xl border border-white/[0.07] bg-[#181818] p-5 sm:p-6">
+      {/* Visual Analytics Row: Donut Breakdown + Trailer Health & Quick Actions */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        {/* Catalog Breakdown Donut */}
+        <section className="rounded-2xl border border-white/[0.07] bg-[#111316] p-5 sm:p-6">
           <div className="mb-5 flex items-center justify-between">
             <div>
-              <h2 className="text-[17px] font-bold text-white">Catalog by Content Type</h2>
-              <p className="text-[12.5px] text-[#9e9ea6]">Live breakdown from public.movies</p>
+              <h2 className="text-[16px] font-bold text-white">Catalog Breakdown</h2>
+              <p className="text-[12px] text-[#71717a]">All titles grouped by content type</p>
             </div>
-            <Layers size={18} className="text-[#E50914]" />
+            <Link to={ROUTES.ADMIN_MOVIES} className="text-[12px] font-semibold text-[#7dd3fc] hover:underline">
+              View all
+            </Link>
           </div>
 
-          <div className="space-y-3.5">
-            {typeEntries.length > 0 ? (
-              typeEntries.map((item) => {
-                const pct = totalTitles ? Math.round((item.count / totalTitles) * 100) : 0;
+          <div className="flex flex-col items-center gap-6 sm:flex-row">
+            <DonutChart segments={typeSegments} total={typeTotal} />
+            <div className="w-full flex-1 space-y-2.5">
+              {typeSegments.map((seg) => {
+                const pct = typeTotal > 0 ? Math.round((seg.value / typeTotal) * 100) : 0;
                 return (
-                  <div key={item.type} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[13px]">
-                      <span className="font-medium text-[#e5e5e7]">{item.label}</span>
-                      <span className="tabular-nums text-[#a1a1aa]">
-                        <strong className="text-white">{item.count}</strong> ({pct}%)
-                      </span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.07]">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#E50914] to-[#ff4d57] transition-all duration-500"
-                        style={{ width: `${Math.max(pct, item.count > 0 ? 3 : 0)}%` }}
+                  <div key={seg.key} className="flex items-center justify-between gap-3 text-[13px]">
+                    <span className="flex items-center gap-2.5 text-[#d4d4d8]">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: seg.color }}
                       />
+                      {seg.label}
+                    </span>
+                    <span className="tabular-nums text-[#a1a1aa]">
+                      <strong className="font-semibold text-white">{seg.value}</strong> · {pct}%
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Trailer Health Stacked Bar + Quick Shortcuts */}
+        <section className="flex flex-col justify-between gap-6 rounded-2xl border border-white/[0.07] bg-[#111316] p-5 sm:p-6">
+          <div>
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-[16px] font-bold text-white">Trailer Health</h2>
+                <p className="text-[12px] text-[#71717a]">
+                  {embedStats?.total ?? 0} total YouTube trailer links
+                </p>
+              </div>
+              <Link to={ROUTES.ADMIN_TRAILERS} className="text-[12px] font-semibold text-[#7dd3fc] hover:underline">
+                Audit queue
+              </Link>
+            </div>
+
+            {/* Stacked Progress Bar */}
+            <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/[0.07]">
+              {(embedStats?.total || 0) > 0 &&
+                healthItems.map((h) => {
+                  const pct = (h.value / embedStats.total) * 100;
+                  if (pct <= 0) return null;
+                  return (
+                    <div
+                      key={h.key}
+                      style={{ width: `${pct}%`, backgroundColor: h.color }}
+                      title={`${h.label}: ${h.value}`}
+                    />
+                  );
+                })}
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {healthItems.map((h) => (
+                <div key={h.key} className="rounded-xl bg-white/[0.03] px-3 py-2.5">
+                  <p className="text-[11px] font-medium text-[#9ca3af]">{h.label}</p>
+                  <p className={cn('mt-0.5 text-[18px] font-bold tabular-nums', h.text)}>{h.value}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 4 Sleek Quick Action Tiles */}
+          <div className="grid grid-cols-2 gap-2.5">
+            {quickActions.map(({ label, sub, to, icon: Icon }) => (
+              <Link
+                key={label}
+                to={to}
+                className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3.5 py-2.5 transition-colors hover:border-white/20 hover:bg-white/[0.07]"
+              >
+                <Icon size={16} className="shrink-0 text-[#E50914]" />
+                <div className="min-w-0">
+                  <p className="truncate text-[12.5px] font-semibold text-white">{label}</p>
+                  <p className="truncate text-[11px] text-[#71717a]">{sub}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      {/* Bottom Row: Live Published Titles & Recent Viewer Activity */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.3fr_1fr]">
+        {/* Live Catalog Preview (ONLY Published titles) */}
+        <section className="rounded-2xl border border-white/[0.07] bg-[#111316] p-5 sm:p-6">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-[16px] font-bold text-white">Live Titles</h2>
+              <p className="text-[12px] text-[#71717a]">Recently updated published titles</p>
+            </div>
+            <Link to={ROUTES.ADMIN_MOVIES} className="text-[12px] font-semibold text-[#7dd3fc] hover:underline">
+              Manage all
+            </Link>
+          </div>
+
+          <div className="divide-y divide-white/[0.06]">
+            {publishedTitles.length === 0 ? (
+              <p className="py-8 text-center text-[13px] text-[#71717a]">No published titles yet.</p>
+            ) : (
+              publishedTitles.map((item) => {
+                const trs = item.trailers || [];
+                const primary = trs.find((t) => t.is_primary) || trs[0];
+                const thumb = item.thumbnail_url || item.backdrop_url || primary?.thumbnail_url || null;
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="h-10 w-[72px] shrink-0 overflow-hidden rounded-md bg-black ring-1 ring-white/10">
+                        {thumb ? (
+                          <img src={thumb} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-[#52525b]">
+                            <Film size={14} />
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-[13.5px] font-semibold text-white">{item.title}</p>
+                        <p className="truncate text-[11.5px] text-[#71717a]">
+                          {TYPE_META[item.content_type]?.label || item.content_type}
+                          {item.release_year ? ` · ${item.release_year}` : ''} · {trs.length}{' '}
+                          {trs.length === 1 ? 'trailer' : 'trailers'}
+                        </p>
+                      </div>
                     </div>
+
+                    <Link
+                      to={buildAdminMovieEditPath(item.id)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-[12px] font-medium text-[#e5e5e7] hover:bg-white/12 hover:text-white"
+                    >
+                      <Pencil size={12} />
+                      Edit
+                    </Link>
                   </div>
                 );
               })
-            ) : (
-              <p className="text-[13px] text-[#9e9ea6]">No content records found.</p>
             )}
           </div>
-        </div>
+        </section>
 
-        {/* Trailer Embed Health */}
-        <div className="rounded-xl border border-white/[0.07] bg-[#181818] p-5 sm:p-6">
-          <div className="mb-5 flex items-center justify-between">
-            <div>
-              <h2 className="text-[17px] font-bold text-white">Trailer Embed Health</h2>
-              <p className="text-[12.5px] text-[#9e9ea6]">
-                {embeds?.total || 0} total YouTube trailers tracked
+        {/* Recent Trailer Views */}
+        <section className="rounded-2xl border border-white/[0.07] bg-[#111316] p-5 sm:p-6">
+          <div className="mb-4">
+            <h2 className="text-[16px] font-bold text-white">Recent Trailer Views</h2>
+            <p className="text-[12px] text-[#71717a]">Latest signed-in member activity</p>
+          </div>
+
+          <div className="divide-y divide-white/[0.06]">
+            {recentViews.length === 0 ? (
+              <p className="py-8 text-center text-[13px] text-[#71717a]">
+                No trailer views recorded yet.
               </p>
-            </div>
-            <Clapperboard size={18} className="text-amber-400" />
-          </div>
-
-          <div className="space-y-3.5">
-            {EMBED_ROWS.map((row) => {
-              const count = embeds?.[row.key] || 0;
-              const pct = embeds?.total ? Math.round((count / embeds.total) * 100) : 0;
-              return (
-                <div key={row.key} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[13px]">
-                    <span className={cn('font-medium', row.text)}>{row.label}</span>
-                    <span className="tabular-nums text-[#a1a1aa]">
-                      <strong className="text-white">{count}</strong> ({pct}%)
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.07]">
-                    <div
-                      className={cn('h-full rounded-full transition-all duration-500', row.bar)}
-                      style={{ width: `${Math.max(pct, count > 0 ? 3 : 0)}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Platform Data Quality Alerts */}
-      <section className="rounded-xl border border-white/[0.07] bg-[#181818] p-5 sm:p-6">
-        <div className="mb-4">
-          <h2 className="text-[17px] font-bold text-white">Platform Health Checklist</h2>
-          <p className="text-[12.5px] text-[#9e9ea6]">
-            Calculated live from Supabase titles (helps prioritize Admin cleanup)
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            { label: 'Missing Trailers', count: healthStats.missingTrailers, icon: Clapperboard },
-            { label: 'Missing DB Artwork', count: healthStats.missingArtwork, icon: ImageOff },
-            { label: 'Missing Genres', count: healthStats.missingGenres, icon: Tags },
-            { label: 'Missing Synopsis', count: healthStats.missingSynopsis, icon: MessageSquareWarning },
-          ].map(({ label, count, icon: Icon }) => (
-            <div
-              key={label}
-              className={cn(
-                'flex items-center justify-between rounded-lg border px-4 py-3.5',
-                count > 0
-                  ? 'border-amber-500/25 bg-amber-500/[0.06]'
-                  : 'border-emerald-500/20 bg-emerald-500/[0.05]'
-              )}
-            >
-              <div className="flex items-center gap-3">
-                <Icon
-                  size={17}
-                  className={count > 0 ? 'text-amber-400' : 'text-emerald-400'}
-                />
-                <span className="text-[13px] font-medium text-[#e5e5e7]">{label}</span>
-              </div>
-              <span className="text-[15px] font-bold tabular-nums text-white">{count}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Bottom Grid: Recently Updated Titles + Recent Trailer Views */}
-      <section className="grid grid-cols-1 gap-6 xl:grid-cols-[1.45fr_1fr]">
-        {/* Recently Updated Titles */}
-        <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#181818]">
-          <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4">
-            <div>
-              <h2 className="text-[16.5px] font-bold text-white">Recently Updated Titles</h2>
-              <p className="text-[12px] text-[#9e9ea6]">Latest edits in catalog</p>
-            </div>
-            <Link
-              to={ROUTES.ADMIN_MOVIES}
-              className="text-[12.5px] font-semibold text-[#7dd3fc] hover:underline"
-            >
-              Manage All
-            </Link>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[540px] text-left text-[13px]">
-              <thead className="bg-black/25 text-[11px] uppercase tracking-wider text-[#8e8e93]">
-                <tr>
-                  <th className="px-5 py-3 font-semibold">Title</th>
-                  <th className="px-3 py-3 font-semibold">Type</th>
-                  <th className="px-3 py-3 font-semibold">Status</th>
-                  <th className="px-3 py-3 font-semibold">Trailers</th>
-                  <th className="px-5 py-3 text-right font-semibold">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.05]">
-                {recentTitles.map((item) => {
-                  const statusMeta = STATUS_BADGE[item.status] || STATUS_BADGE.draft;
-                  const thumb = item.backdrop_url || item.poster_url || item.trailers?.[0]?.thumbnail_url;
-                  return (
-                    <tr key={item.id} className="transition-colors hover:bg-white/[0.03]">
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-3">
-                          <div className="h-9 w-16 shrink-0 overflow-hidden rounded bg-[#242428]">
-                            {thumb ? (
-                              <img src={thumb} alt="" className="h-full w-full object-cover" />
-                            ) : (
-                              <div className="flex h-full w-full items-center justify-center text-[#71717a]">
-                                <Film size={14} />
-                              </div>
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="max-w-[200px] truncate font-semibold text-white">
-                              {item.title}
-                            </p>
-                            <p className="text-[11px] text-[#8e8e93]">
-                              {item.industry?.name || '—'} · {item.release_year || '—'}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-3 py-3 text-[#d4d4d8]">
-                        {formatContentType(item.content_type)}
-                      </td>
-                      <td className="px-3 py-3">
-                        <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
-                      </td>
-                      <td className="px-3 py-3 tabular-nums text-[#d4d4d8]">
-                        {item.trailers?.length || 0}
-                      </td>
-                      <td className="px-5 py-3 text-right">
-                        <Link
-                          to={buildAdminMovieEditPath(item.id)}
-                          className="inline-flex items-center gap-1 rounded-full border border-white/15 px-2.5 py-1 text-[11.5px] font-medium text-[#e5e5e7] transition-colors hover:border-white/40 hover:text-white"
-                        >
-                          <Pencil size={11} />
-                          Edit
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Recent Trailer Activity */}
-        <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#181818]">
-          <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4">
-            <div>
-              <h2 className="text-[16.5px] font-bold text-white">Recent Trailer Views</h2>
-              <p className="text-[12px] text-[#9e9ea6]">Signed-in member playback log</p>
-            </div>
-            <Eye size={17} className="text-[#8e8e93]" />
-          </div>
-
-          {history.length > 0 ? (
-            <ul className="divide-y divide-white/[0.05]">
-              {history.map((row) => (
-                <li key={row.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
+            ) : (
+              recentViews.map((v) => (
+                <div key={v.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <div className="min-w-0">
-                    <p className="truncate text-[13px] font-semibold text-white">
-                      {row.movie?.title || 'Untitled'}
+                    <p className="truncate text-[13.5px] font-semibold text-white">
+                      {v.movie?.title || 'Title'}
                     </p>
-                    <p className="truncate text-[11.5px] text-[#9e9ea6]">
-                      {row.profile?.full_name || 'Member'} · {row.trailer?.title || 'Trailer'}
+                    <p className="truncate text-[11.5px] text-[#71717a]">
+                      {v.profile?.full_name || 'Viewer'}
+                      {v.trailer?.title ? ` · ${v.trailer.title}` : ''}
                     </p>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-[#8e8e93]">
+                  <span className="inline-flex shrink-0 items-center gap-1 pt-0.5 text-[11px] tabular-nums text-[#71717a]">
                     <Clock size={11} />
-                    {new Date(row.watched_at).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                    })}
+                    {v.watched_at
+                      ? new Date(v.watched_at).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                        })
+                      : ''}
                   </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-              <Eye size={28} className="mb-2.5 text-[#52525b]" />
-              <p className="text-[13.5px] font-medium text-[#d4d4d8]">No trailer views recorded yet</p>
-              <p className="mt-1 max-w-xs text-[12px] text-[#8e8e93]">
-                Signed-in users&apos; trailer playback will appear here automatically.
-              </p>
-            </div>
-          )}
-        </div>
-      </section>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
