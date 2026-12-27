@@ -41,3 +41,10 @@ Thumbs.db
 Stich UI/
 UI Images Refrences/
 stitch-extracted/
+Nerflix demo video, how netflix interface ui and ux work/
+Mobile view/
+
+# Local TMDB fetch scripts (may hold local API key usage)
+fetch_netflix.mjs
+fetch_cast.mjs
+fetch_backdrops.mjs
