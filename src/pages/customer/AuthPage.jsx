@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
-  ChevronDown,
   Eye,
   EyeOff,
   Loader2,
+  Lock,
+  Mail,
   MailCheck,
+  Phone,
+  Sparkles,
+  User,
   XCircle,
 } from 'lucide-react';
+import { Logo } from '../../components/common';
 import { useEngagement } from '../../context/EngagementContext';
 import { supabase } from '../../lib/supabaseClient';
 import { ROUTES } from '../../routes/routePaths';
@@ -37,31 +42,53 @@ function mapAuthError(err) {
   return err?.message || 'Unable to complete authentication. Please try again.';
 }
 
+function OutlinedInput({ icon: Icon, className, ...props }) {
+  return (
+    <div className="relative">
+      {Icon && (
+        <Icon
+          size={17}
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#b3b3b3]"
+        />
+      )}
+      <input
+        {...props}
+        className={cn(
+          'h-[46px] w-full rounded-[6px] border border-white/45 bg-black/35 text-[14px] text-white placeholder:text-[#b3b3b3] transition-colors focus:border-white focus:bg-black/55 focus:outline-none focus:ring-1 focus:ring-white/40',
+          Icon ? 'pl-10 pr-3.5' : 'px-3.5',
+          className
+        )}
+      />
+    </div>
+  );
+}
+
 /**
- * Multi-step dark-crimson Supabase Auth experience matching the uploaded reference screens:
- *  - Step 1 (`email`): "Enter your info to sign in" (validates email, bold red Continue CTA)
- *  - Step 2 (`credentials`): "Review to continue" (email pill with Change link, Sign In / Create Account)
- *  - Step 3 (`check_email`): "Tap the link in your email" (email confirmation + resend link)
- *  - Uses real Supabase Auth (`signInWithPassword`, `signUp`, `resend`) with zero fake data.
+ * Split-panel Supabase Auth experience matching the uploaded collage reference screens:
+ * - Sign In: Email, Password, Sign In CTA, Forgot password?, OR, Use a sign-in code (real OTP/Magic Link).
+ * - Sign Up: First/Last Name, Email, Phone (optional), Create New Password, Continue CTA, Remember me, OR, Magic Link.
+ * - Confirmation View: "Tap the link in your email" with working resend action.
  */
 export default function AuthPage({ defaultMode = 'login' }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated, authReady, refreshAdminStatus, showToast } = useEngagement();
 
-  const [step, setStep] = useState('email'); // 'email' | 'credentials' | 'check_email'
   const [mode, setMode] = useState(defaultMode === 'register' ? 'register' : 'login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
-  const [optInUpdates, setOptInUpdates] = useState(false);
+  const [view, setView] = useState('form'); // 'form' | 'check_email' | 'reset_sent'
+  const [checkReason, setCheckReason] = useState('signup'); // 'signup' | 'otp'
 
-  const [fieldError, setFieldError] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
+
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [otpBusy, setOtpBusy] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendSuccess, setResendSuccess] = useState(false);
 
@@ -72,65 +99,42 @@ export default function AuthPage({ defaultMode = 'login' }) {
 
   useEffect(() => {
     setMode(defaultMode === 'register' ? 'register' : 'login');
+    setView('form');
+    setFormError('');
   }, [defaultMode]);
 
   useEffect(() => {
-    if (authReady && isAuthenticated && step !== 'check_email') {
+    if (authReady && isAuthenticated && view !== 'check_email') {
       navigate(redirectTo, { replace: true });
     }
-  }, [authReady, isAuthenticated, navigate, redirectTo, step]);
+  }, [authReady, isAuthenticated, navigate, redirectTo, view]);
 
-  const handleEmailContinue = (e) => {
-    e.preventDefault();
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    setView('form');
     setFormError('');
-    const trimmed = email.trim();
-    if (!trimmed || !EMAIL_RE.test(trimmed)) {
-      setFieldError('Please enter a valid email address.');
-      return;
-    }
-    setFieldError('');
-    setEmail(trimmed);
-    setStep('credentials');
-  };
-
-  const handleChangeEmail = () => {
-    setFormError('');
-    setFieldError('');
-    setPassword('');
-    setConfirmPassword('');
     setResendSuccess(false);
-    setStep('email');
+    navigate(nextMode === 'register' ? ROUTES.REGISTER : ROUTES.LOGIN, { replace: true });
   };
 
-  const handleSubmitCredentials = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
-    setFieldError('');
 
     if (!supabase) {
-      setFormError(
-        'Backend is not configured. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local.'
-      );
+      setFormError('Backend is not configured. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');
       return;
     }
 
     const cleanEmail = email.trim();
     if (!EMAIL_RE.test(cleanEmail)) {
-      setFieldError('Please enter a valid email address.');
-      setStep('email');
+      setFormError('Please enter a valid email address.');
       return;
     }
 
     if (!password || password.length < 6) {
       setFormError('Password must be at least 6 characters long.');
       return;
-    }
-
-    if (mode === 'register') {
-      if (password !== confirmPassword) {
-        setFormError('Passwords do not match.');
-        return;
-      }
     }
 
     setSubmitting(true);
@@ -150,13 +154,16 @@ export default function AuthPage({ defaultMode = 'login' }) {
           navigate(redirectTo, { replace: true });
         }
       } else {
+        const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
           options: {
+            emailRedirectTo: window.location.origin,
             data: {
-              full_name: fullName.trim() || undefined,
-              marketing_opt_in: optInUpdates,
+              full_name: fullName || undefined,
+              phone: phone.trim() || undefined,
+              remember_me: rememberMe,
             },
           },
         });
@@ -168,7 +175,8 @@ export default function AuthPage({ defaultMode = 'login' }) {
           showToast('Account created successfully.');
           navigate(redirectTo, { replace: true });
         } else {
-          setStep('check_email');
+          setCheckReason('signup');
+          setView('check_email');
         }
       }
     } catch (err) {
@@ -178,21 +186,79 @@ export default function AuthPage({ defaultMode = 'login' }) {
     }
   };
 
-  const handleResendLink = async () => {
+  const handleMagicLink = async () => {
+    setFormError('');
+    if (!supabase) {
+      setFormError('Backend is not configured.');
+      return;
+    }
+    const cleanEmail = email.trim();
+    if (!EMAIL_RE.test(cleanEmail)) {
+      setFormError('Enter your email address first to receive a sign-in link.');
+      return;
+    }
+    setOtpBusy(true);
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: cleanEmail,
+        options: { emailRedirectTo: window.location.origin },
+      });
+      if (error) {
+        setFormError(mapAuthError(error));
+        return;
+      }
+      setCheckReason('otp');
+      setView('check_email');
+    } catch (err) {
+      setFormError(mapAuthError(err));
+    } finally {
+      setOtpBusy(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    setFormError('');
+    if (!supabase) {
+      setFormError('Backend is not configured.');
+      return;
+    }
+    const cleanEmail = email.trim();
+    if (!EMAIL_RE.test(cleanEmail)) {
+      setFormError('Enter your email address first to reset your password.');
+      return;
+    }
+    setOtpBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: `${window.location.origin}${ROUTES.ACCOUNT}?tab=security`,
+      });
+      if (error) {
+        setFormError(mapAuthError(error));
+        return;
+      }
+      setView('reset_sent');
+    } catch (err) {
+      setFormError(mapAuthError(err));
+    } finally {
+      setOtpBusy(false);
+    }
+  };
+
+  const handleResend = async () => {
     if (!supabase || !email.trim()) return;
     setResending(true);
     setResendSuccess(false);
     setFormError('');
     try {
-      const { error } = await supabase.auth.resend({
-        type: 'signup',
-        email: email.trim(),
-      });
-      if (error) {
-        setFormError(mapAuthError(error));
-      } else {
-        setResendSuccess(true);
-      }
+      const { error } =
+        checkReason === 'signup'
+          ? await supabase.auth.resend({ type: 'signup', email: email.trim() })
+          : await supabase.auth.signInWithOtp({
+              email: email.trim(),
+              options: { emailRedirectTo: window.location.origin },
+            });
+      if (error) setFormError(mapAuthError(error));
+      else setResendSuccess(true);
     } catch (err) {
       setFormError(mapAuthError(err));
     } finally {
@@ -204,178 +270,100 @@ export default function AuthPage({ defaultMode = 'login' }) {
 
   return (
     <div className="w-full space-y-5">
+      {/* Top-Right Switch Header (matches both reference screenshots) */}
+      <div className="flex items-center justify-end gap-3 text-[13px] text-[#e5e5e7]">
+        <span>{mode === 'login' ? 'New user?' : 'Already have an Account?'}</span>
+        <button
+          type="button"
+          onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}
+          className="rounded-[5px] bg-[#E50914] px-4 py-1.5 text-[12px] font-bold tracking-wider text-white uppercase transition-colors hover:bg-[#f6121d]"
+        >
+          {mode === 'login' ? 'Sign Up' : 'Sign In'}
+        </button>
+      </div>
+
+      {/* Compact Emblem + Heading */}
+      <div className="space-y-2 pt-1">
+        <Logo to={ROUTES.HOME} variant="compact" size="md" />
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white">
+          {view === 'check_email'
+            ? 'Tap the link in your email'
+            : view === 'reset_sent'
+            ? 'Password reset sent'
+            : mode === 'login'
+            ? 'Sign in'
+            : 'Sign up'}
+        </h1>
+      </div>
+
       {backendMissing && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-red-500/40 bg-red-950/50 px-4 py-3 text-[13px] text-red-200">
-          <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-400" />
+        <div className="flex items-start gap-2.5 rounded-lg border border-red-500/40 bg-red-950/50 px-3.5 py-2.5 text-[12.5px] text-red-200">
+          <AlertCircle size={15} className="mt-0.5 shrink-0 text-red-400" />
           <p>
-            Supabase is not configured. Ensure <code>VITE_SUPABASE_URL</code> and{' '}
-            <code>VITE_SUPABASE_ANON_KEY</code> are set in <code>.env.local</code>.
+            Supabase is not configured. Check <code>.env.local</code>.
           </p>
         </div>
       )}
 
-      {/* STEP 1: Enter your info to sign in (matches screenshot 2) */}
-      {step === 'email' && (
-        <form onSubmit={handleEmailContinue} noValidate className="space-y-4">
-          <div className="space-y-1.5">
-            <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[32px]">
-              Enter your info to sign in
-            </h1>
-            <p className="text-[16px] text-[#bcbcc2]">
-              Or get started with a new account.
-            </p>
-          </div>
-
-          <div className="space-y-2 pt-2">
-            <div className="relative">
-              <input
-                id="auth-email"
-                type="email"
-                autoComplete="email"
-                autoFocus
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (fieldError) setFieldError('');
-                }}
-                placeholder="Email address"
-                aria-invalid={Boolean(fieldError)}
-                className={cn(
-                  'h-14 w-full rounded-[4px] border bg-black/45 px-4 text-[16px] text-white placeholder:text-[#b3b3b3] focus:outline-none focus:ring-2',
-                  fieldError
-                    ? 'border-[#e50914] focus:border-[#e50914] focus:ring-[#e50914]/35'
-                    : 'border-white/35 focus:border-white focus:ring-white/25'
-                )}
-              />
-            </div>
-
-            {fieldError && (
-              <p role="alert" className="flex items-center gap-1.5 text-[13px] font-medium text-[#ff4d4f]">
-                <XCircle size={15} className="shrink-0" />
-                {fieldError}
-              </p>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            disabled={backendMissing}
-            className="inline-flex h-12 w-full items-center justify-center rounded-[4px] bg-[#E50914] px-4 text-[16px] font-semibold text-white transition-colors hover:bg-[#f6121d] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Continue
-          </button>
-
-          {/* Collapsible Get Help */}
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={() => setHelpOpen((prev) => !prev)}
-              aria-expanded={helpOpen}
-              className="inline-flex items-center gap-1 text-[14px] font-medium text-white hover:underline"
-            >
-              Get Help
-              <ChevronDown
-                size={16}
-                className={cn('transition-transform duration-150', helpOpen && 'rotate-180')}
-              />
-            </button>
-
-            {helpOpen && (
-              <div className="mt-3 space-y-2 rounded-md border border-white/10 bg-black/45 p-3.5 text-[13px] leading-relaxed text-[#d4d4d8]">
-                <p>
-                  Use your registered Supabase email and password to sign in, or create a new
-                  account on the next step.
-                </p>
-                <p>
-                  Admin access is verified strictly on the server via database role policies.
-                </p>
-                <Link to={ROUTES.HOME} className="inline-block text-white underline">
-                  Browse as guest instead
-                </Link>
-              </div>
-            )}
-          </div>
-        </form>
-      )}
-
-      {/* STEP 2: Review to continue / Sign In or Create Account (matches screenshot 1) */}
-      {step === 'credentials' && (
-        <form onSubmit={handleSubmitCredentials} noValidate className="space-y-4">
-          <div className="space-y-1.5">
-            <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[32px]">
-              {mode === 'login' ? 'Review to continue' : 'Create your account'}
-            </h1>
-          </div>
-
-          {/* Read-only email pill with Change link */}
-          <div className="flex items-center justify-between gap-3 rounded-[4px] bg-[#3f3738]/85 px-4 py-3.5 text-[15px]">
-            <span className="truncate font-medium text-white">{email}</span>
-            <button
-              type="button"
-              onClick={handleChangeEmail}
-              className="shrink-0 text-[13px] font-semibold text-white underline underline-offset-2 hover:text-[#e5e5e7]"
-            >
-              Change
-            </button>
-          </div>
-
-          {/* Mode Toggle Pills */}
-          <div className="grid grid-cols-2 gap-1 rounded-[4px] bg-white/[0.08] p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setFormError('');
-              }}
-              className={cn(
-                'rounded-[3px] py-2 text-[13.5px] font-semibold transition-colors',
-                mode === 'login' ? 'bg-white text-[#141414]' : 'text-[#d4d4d8] hover:text-white'
-              )}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setFormError('');
-              }}
-              className={cn(
-                'rounded-[3px] py-2 text-[13.5px] font-semibold transition-colors',
-                mode === 'register' ? 'bg-white text-[#141414]' : 'text-[#d4d4d8] hover:text-white'
-              )}
-            >
-              Create Account
-            </button>
-          </div>
-
+      {/* FORM VIEW */}
+      {view === 'form' && (
+        <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
           {mode === 'register' && (
-            <div>
-              <input
-                id="auth-fullname"
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <OutlinedInput
+                icon={User}
                 type="text"
-                autoComplete="name"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Full name (optional)"
-                className="h-13 w-full rounded-[4px] border border-white/30 bg-black/45 px-4 py-3.5 text-[15px] text-white placeholder:text-[#b3b3b3] focus:border-white focus:outline-none focus:ring-2 focus:ring-white/25"
+                autoComplete="given-name"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder="First Name"
+              />
+              <OutlinedInput
+                icon={User}
+                type="text"
+                autoComplete="family-name"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder="Last Name"
               />
             </div>
           )}
 
+          <OutlinedInput
+            icon={Mail}
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (formError) setFormError('');
+            }}
+            placeholder="Email address"
+          />
+
+          {mode === 'register' && (
+            <OutlinedInput
+              icon={Phone}
+              type="tel"
+              autoComplete="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="Phone Number (optional)"
+            />
+          )}
+
           <div className="relative">
-            <input
-              id="auth-password"
+            <OutlinedInput
+              icon={Lock}
               type={showPassword ? 'text' : 'password'}
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              autoFocus
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
                 if (formError) setFormError('');
               }}
-              placeholder="Password"
-              className="w-full rounded-[4px] border border-white/30 bg-black/45 px-4 py-3.5 pr-12 text-[15px] text-white placeholder:text-[#b3b3b3] focus:border-white focus:outline-none focus:ring-2 focus:ring-white/25"
+              placeholder={mode === 'login' ? 'Password' : 'Create New Password'}
+              className="pr-11"
             />
             <button
               type="button"
@@ -383,40 +371,16 @@ export default function AuthPage({ defaultMode = 'login' }) {
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-[#b3b3b3] hover:text-white"
             >
-              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
             </button>
           </div>
 
-          {mode === 'register' && (
-            <input
-              id="auth-confirm-password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => {
-                setConfirmPassword(e.target.value);
-                if (formError) setFormError('');
-              }}
-              placeholder="Confirm password"
-              className="w-full rounded-[4px] border border-white/30 bg-black/45 px-4 py-3.5 text-[15px] text-white placeholder:text-[#b3b3b3] focus:border-white focus:outline-none focus:ring-2 focus:ring-white/25"
-            />
-          )}
-
-          {mode === 'register' && (
-            <label className="flex cursor-pointer items-center gap-2.5 text-[13.5px] text-[#e5e5e7]">
-              <input
-                type="checkbox"
-                checked={optInUpdates}
-                onChange={(e) => setOptInUpdates(e.target.checked)}
-                className="h-4 w-4 rounded border-white/40 bg-transparent text-[#E50914] focus:ring-[#E50914]"
-              />
-              <span>Yes, please email me platform updates. (optional)</span>
-            </label>
-          )}
-
           {formError && (
-            <p role="alert" className="flex items-start gap-2 rounded bg-red-950/55 px-3 py-2.5 text-[13px] font-medium text-[#ff6b6b] ring-1 ring-red-500/35">
-              <XCircle size={16} className="mt-0.5 shrink-0" />
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-md bg-red-950/60 px-3 py-2 text-[12.5px] font-medium text-[#ff6b6b] ring-1 ring-red-500/35"
+            >
+              <XCircle size={15} className="mt-0.5 shrink-0" />
               <span>{formError}</span>
             </p>
           )}
@@ -424,95 +388,142 @@ export default function AuthPage({ defaultMode = 'login' }) {
           <button
             type="submit"
             disabled={submitting || backendMissing}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-[4px] bg-[#E50914] px-4 text-[16px] font-semibold text-white transition-colors hover:bg-[#f6121d] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-[6px] bg-[#E50914] text-[15px] font-semibold text-white transition-colors hover:bg-[#f6121d] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {submitting && <Loader2 size={18} className="animate-spin" />}
-            {mode === 'login' ? 'Continue' : 'Create Account'}
+            {submitting && <Loader2 size={17} className="animate-spin" />}
+            {mode === 'login' ? 'Sign In' : 'Continue'}
           </button>
 
-          <button
-            type="button"
-            onClick={() => setHelpOpen((prev) => !prev)}
-            aria-expanded={helpOpen}
-            className="inline-flex items-center gap-1 pt-1 text-[14px] font-medium text-white hover:underline"
-          >
-            Get Help
-            <ChevronDown
-              size={16}
-              className={cn('transition-transform duration-150', helpOpen && 'rotate-180')}
-            />
-          </button>
+          {/* Sub-row: Forgot password? (Sign In) or Remember me (Sign Up) */}
+          <div className="flex items-center justify-between text-[12.5px] text-[#d4d4d8]">
+            {mode === 'login' ? (
+              <>
+                <label className="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-white/40 bg-transparent accent-[#E50914]"
+                  />
+                  Remember me
+                </label>
+                <button
+                  type="button"
+                  onClick={handleForgotPassword}
+                  disabled={otpBusy}
+                  className="hover:text-white hover:underline disabled:opacity-50"
+                >
+                  Forgot password?
+                </button>
+              </>
+            ) : (
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-white/40 bg-transparent accent-[#E50914]"
+                />
+                Remember me
+              </label>
+            )}
+          </div>
 
-          {helpOpen && (
-            <div className="space-y-1.5 rounded-md border border-white/10 bg-black/45 p-3.5 text-[13px] text-[#d4d4d8]">
-              <p>Password must be at least 6 characters.</p>
-              <p>
-                If this is your first time, switch to <strong>Create Account</strong> above.
-              </p>
-            </div>
+          <div className="py-1 text-center text-[12px] font-semibold tracking-wider text-[#d4d4d8]">
+            OR
+          </div>
+
+          {mode === 'login' ? (
+            <button
+              type="button"
+              disabled={otpBusy || backendMissing}
+              onClick={handleMagicLink}
+              className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-[6px] bg-white/[0.16] text-[14.5px] font-semibold text-white transition-colors hover:bg-white/[0.25] disabled:opacity-50"
+            >
+              {otpBusy && <Loader2 size={16} className="animate-spin" />}
+              Use a sign-in code
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={otpBusy || backendMissing}
+              onClick={handleMagicLink}
+              className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-[6px] bg-white text-[14.5px] font-semibold text-[#141414] transition-colors hover:bg-[#f1f1f1] disabled:opacity-50"
+            >
+              {otpBusy ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <Sparkles size={16} className="text-[#E50914]" />
+              )}
+              Continue with Email Link
+            </button>
           )}
         </form>
       )}
 
-      {/* STEP 3: Tap the link in your email (matches screenshot 3) */}
-      {step === 'check_email' && (
+      {/* CHECK EMAIL VIEW */}
+      {view === 'check_email' && (
         <div className="space-y-4">
-          <div className="space-y-2">
-            <h1 className="flex items-center gap-2.5 text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[32px]">
-              <MailCheck size={28} className="shrink-0 text-[#E50914]" />
-              Tap the link in your email
-            </h1>
-            <p className="text-[15.5px] leading-relaxed text-[#d4d4d8]">
-              We sent a sign-up link to the email below. Simply tap the link to confirm your
-              account, then sign in.
+          <div className="flex items-start gap-3 rounded-lg border border-white/15 bg-black/45 p-4 text-[14px] text-[#d4d4d8]">
+            <MailCheck size={22} className="mt-0.5 shrink-0 text-[#E50914]" />
+            <p className="leading-relaxed">
+              We sent a {checkReason === 'signup' ? 'verification' : 'sign-in'} link to{' '}
+              <strong className="text-white">{email}</strong>. Open your inbox (or Spam folder) and tap the link to continue.
             </p>
           </div>
 
-          <div className="flex items-center justify-between gap-3 rounded-[4px] bg-[#3f3738]/85 px-4 py-3.5 text-[15px]">
-            <span className="truncate font-medium text-white">{email}</span>
-            <button
-              type="button"
-              onClick={handleChangeEmail}
-              className="shrink-0 text-[13px] font-semibold text-white underline underline-offset-2 hover:text-[#e5e5e7]"
-            >
-              Change
-            </button>
-          </div>
-
-          <p className="text-[14px] text-[#d4d4d8]">
-            Didn&apos;t get a link? Check your spam or{' '}
+          <p className="text-[13.5px] text-[#d4d4d8]">
+            Didn&apos;t receive it?{' '}
             <button
               type="button"
               disabled={resending}
-              onClick={handleResendLink}
-              className="font-semibold text-white underline underline-offset-2 hover:text-[#e5e5e7] disabled:opacity-50"
+              onClick={handleResend}
+              className="font-semibold text-white underline underline-offset-2 disabled:opacity-50"
             >
-              {resending ? 'sending...' : 'resend it'}
+              {resending ? 'sending…' : 'Resend email'}
             </button>
-            .
           </p>
 
           {resendSuccess && (
             <p className="flex items-center gap-1.5 text-[13px] text-emerald-300">
               <CheckCircle2 size={15} />
-              Confirmation email re-sent. Please check your inbox.
+              Email re-sent successfully.
             </p>
           )}
 
           {formError && (
-            <p role="alert" className="flex items-start gap-2 rounded bg-red-950/55 px-3 py-2.5 text-[13px] text-[#ff6b6b] ring-1 ring-red-500/35">
-              <XCircle size={16} className="mt-0.5 shrink-0" />
+            <p role="alert" className="flex items-start gap-2 rounded-md bg-red-950/60 px-3 py-2 text-[12.5px] text-[#ff6b6b] ring-1 ring-red-500/35">
+              <XCircle size={15} className="mt-0.5 shrink-0" />
               <span>{formError}</span>
             </p>
           )}
 
           <button
             type="button"
+            onClick={() => switchMode('login')}
+            className="inline-flex h-[44px] w-full items-center justify-center rounded-[6px] bg-white/[0.16] text-[14px] font-semibold text-white hover:bg-white/[0.25]"
+          >
+            Back to Sign In
+          </button>
+        </div>
+      )}
+
+      {/* PASSWORD RESET SENT VIEW */}
+      {view === 'reset_sent' && (
+        <div className="space-y-4">
+          <div className="flex items-start gap-3 rounded-lg border border-emerald-500/30 bg-emerald-950/40 p-4 text-[14px] text-emerald-100">
+            <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-emerald-400" />
+            <p>
+              If an account exists for <strong className="text-white">{email}</strong>, a password reset link has been sent to your inbox.
+            </p>
+          </div>
+          <button
+            type="button"
             onClick={() => {
+              setView('form');
               setMode('login');
-              setStep('credentials');
             }}
-            className="inline-flex h-11 w-full items-center justify-center rounded-[4px] border border-white/25 bg-white/10 text-[14.5px] font-semibold text-white transition-colors hover:bg-white/20"
+            className="inline-flex h-[44px] w-full items-center justify-center rounded-[6px] bg-[#E50914] text-[14px] font-semibold text-white hover:bg-[#f6121d]"
           >
             Back to Sign In
           </button>
