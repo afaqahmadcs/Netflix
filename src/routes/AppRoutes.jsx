@@ -18,6 +18,7 @@ import MyBookingsPage from '../pages/customer/MyBookingsPage';
 import ProfileSelectionPage from '../pages/customer/ProfileSelectionPage';
 import ManageProfilePage from '../pages/customer/ManageProfilePage';
 import AccountPage from '../pages/customer/AccountPage';
+import AppSettingsPage from '../pages/customer/AppSettingsPage';
 import HelpCenterPage from '../pages/customer/HelpCenterPage';
 
 // Admin pages (6 core modules + 2 movie form sub-routes + Coming Soon settings)
@@ -41,6 +42,7 @@ export default function AppRoutes() {
       <Route path={ROUTES.PROFILES} element={<ProfileSelectionPage />} />
       <Route path={ROUTES.PROFILE_MANAGE} element={<ManageProfilePage />} />
       <Route path={ROUTES.ACCOUNT} element={<AccountPage />} />
+      <Route path={ROUTES.SETTINGS} element={<AppSettingsPage />} />
       <Route path={ROUTES.HELP} element={<HelpCenterPage />} />
 
       {/* Fullscreen Vertical Shorts / Clips Trailer Feed */}

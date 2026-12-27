@@ -20,6 +20,7 @@ export const ROUTES = {
   PROFILES: '/profiles',
   PROFILE_MANAGE: '/profiles/:profileId/manage',
   ACCOUNT: '/account',
+  SETTINGS: '/settings',
   HELP: '/help',
   MY_BOOKINGS: '/my-bookings',
 
