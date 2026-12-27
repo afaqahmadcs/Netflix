@@ -64,8 +64,8 @@ export default function AuthLayout() {
             <Link to={ROUTES.MY_NETFLIX} className="hover:text-white">
               My List
             </Link>
-            <Link to={ROUTES.ADMIN_DASHBOARD} className="hover:text-white">
-              Admin Console
+            <Link to={`${ROUTES.MOVIES}?type=documentary`} className="hover:text-white">
+              Documentaries
             </Link>
           </div>
 
