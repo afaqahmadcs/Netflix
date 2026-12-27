@@ -1,8 +1,8 @@
-# CineVerse Cinema
+# NETFLIX
 
 **Discover. Watch Trailers. Manage Experiences.**
 
-CineVerse Cinema is a full-stack entertainment discovery and cinema management platform built with **React 18**, **Vite 6**, **Tailwind CSS v3.4**, and **Supabase** (PostgreSQL, Auth, Row Level Security, and Storage). Users browse movies, web series, TV shows, anime, documentaries, and international titles with embedded YouTube trailers, personalized profiles, and account controls — while administrators manage the catalog and monitor platform health through a server-protected Admin Console.
+NETFLIX is a full-stack entertainment discovery and cinema management platform built with **React 18**, **Vite 6**, **Tailwind CSS v3.4**, and **Supabase** (PostgreSQL, Auth, Row Level Security, and Storage). Users browse movies, web series, TV shows, anime, documentaries, and international titles with embedded YouTube trailers, personalized profiles, and account controls — while administrators manage the catalog and monitor platform health through a server-protected Admin Console.
 
 ---
 
@@ -40,7 +40,7 @@ CineVerse Cinema is a full-stack entertainment discovery and cinema management p
 ## Project Structure
 
 ```text
-cineverse/
+netflix/
 ├── public/assets/
 │   ├── avatars/                 # Local avatar assets
 │   ├── branding/                # Brand logos & favicon

@@ -1,5 +1,5 @@
 -- ============================================================================
--- CineVerse — Batch 3 Seed: Trailers #179–#218 (Deduplicated)
+-- NETFLIX — Batch 3 Seed: Trailers #179–#218 (Deduplicated)
 --
 -- SUMMARY:
 --   - Submitted: 40 YouTube links (#179–#198 and #199–#218)

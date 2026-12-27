@@ -1,5 +1,5 @@
 -- ============================================================================
--- CineVerse — Verified Dead / Missing Trailer Cleanup (READ & REVIEW FIRST)
+-- NETFLIX — Verified Dead / Missing Trailer Cleanup (READ & REVIEW FIRST)
 -- Audit source: YouTube oEmbed check on 174 published titles / 171 active trailers
 -- Result:
 --   • 170 trailers returned HTTP 200 (WORKING — UNTOUCHED!)

@@ -1,8 +1,8 @@
 # Branded Email Templates (Supabase Auth)
 
-These HTML templates customize the signup verification and magic-link emails sent through **Supabase Auth** so users receive clean, branded messages from **CineVerse Cinema** instead of Supabase's default plain template.
+These HTML templates customize the signup verification and magic-link emails sent through **Supabase Auth** so users receive clean, branded messages from **NETFLIX** instead of Supabase's default plain template.
 
-> Replace `CINEVERSE CINEMA` if you choose another **original** brand name. Do not use third-party trademarks (such as Netflix) or copy third-party sender addresses.
+> Replace `NETFLIX` if you choose another brand name.
 
 ---
 
@@ -17,7 +17,7 @@ These HTML templates customize the signup verification and magic-link emails sen
      - Port: `465` (SSL)
      - Username: your Gmail address
      - Password: a **Google App Password** *(never your regular Gmail password, and never paste secrets into Git or chat)*
-     - Sender Name: `CineVerse Cinema`
+     - Sender Name: `NETFLIX`
      - Sender Email: your Gmail / custom domain address
 4. Save settings.
 
@@ -27,10 +27,10 @@ These HTML templates customize the signup verification and magic-link emails sen
 
 1. Open **Supabase Dashboard** → **Authentication** → **Email Templates**.
 2. Select **Confirm signup**:
-   - **Subject:** `You're almost there! Confirm your CineVerse Cinema account`
+   - **Subject:** `You're almost there! Confirm your NETFLIX account`
    - **Body:** paste the contents of `confirm_signup.html`.
 3. Select **Magic Link**:
-   - **Subject:** `Your CineVerse Cinema sign-in link`
+   - **Subject:** `Your NETFLIX sign-in link`
    - **Body:** paste the contents of `magic_link.html`.
 4. Save each template.
 
