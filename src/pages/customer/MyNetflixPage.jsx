@@ -13,7 +13,6 @@ import {
   Play,
   RefreshCw,
   Settings,
-  ShieldCheck,
   ThumbsUp,
   User,
   X,
@@ -64,7 +63,7 @@ function SectionEmptyCard({ icon: Icon, message, ctaLabel, ctaTo }) {
  */
 export default function MyNetflixPage() {
   const navigate = useNavigate();
-  const { user, authReady, isAuthenticated, isAdmin, adminChecked, recordTrailerView, signOut, showToast } = useEngagement();
+  const { user, authReady, isAuthenticated, recordTrailerView, signOut, showToast } = useEngagement();
   const userId = user?.id || '';
 
   const [data, setData] = useState({ watchlist: [], liked: [], watchedTrailers: [] });
@@ -461,19 +460,6 @@ export default function MyNetflixPage() {
                 </span>
                 <ChevronRight size={17} className="text-[#71717a]" />
               </Link>
-              {adminChecked && isAdmin && (
-                <Link
-                  to={ROUTES.ADMIN_DASHBOARD}
-                  onClick={() => setSheetOpen(false)}
-                  className="flex items-center justify-between px-4 py-3.5 text-[14.5px] font-medium"
-                >
-                  <span className="flex items-center gap-3">
-                    <ShieldCheck size={18} className="text-[#E50914]" />
-                    Admin Console
-                  </span>
-                  <ChevronRight size={17} className="text-[#71717a]" />
-                </Link>
-              )}
               <button
                 type="button"
                 onClick={async () => {

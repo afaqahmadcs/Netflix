@@ -16,8 +16,8 @@ export default function NotFoundPage() {
             <Link to={ROUTES.HOME}>
               <Button variant="primary">Go Home</Button>
             </Link>
-            <Link to={ROUTES.ADMIN_DASHBOARD}>
-              <Button variant="outline">Admin Dashboard</Button>
+            <Link to={ROUTES.MOVIES}>
+              <Button variant="outline">Browse Catalog</Button>
             </Link>
           </div>
         }

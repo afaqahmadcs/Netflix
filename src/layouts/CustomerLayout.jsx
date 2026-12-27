@@ -13,7 +13,6 @@ import {
   Menu,
   Pencil,
   Search,
-  ShieldCheck,
   Smile,
   User,
   X,
@@ -80,7 +79,7 @@ export default function CustomerLayout() {
   const rightZoneRef = useRef(null);
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const { user, isAuthenticated, isAdmin, adminChecked, showToast } = useEngagement();
+  const { user, isAuthenticated, showToast } = useEngagement();
   const userId = user?.id || '';
   const [profiles, setProfiles] = useState(() => getProfiles(userId));
   const [activeProfile, setActiveProfile] = useState(() => getActiveProfileObject(userId));
@@ -251,7 +250,7 @@ export default function CustomerLayout() {
             </nav>
           </div>
 
-          {/* Right Cluster: Search, Alerts, Profile Avatar Dropdown (Admin inside) */}
+          {/* Right Cluster: Search, Alerts, Profile Avatar Dropdown */}
           <div ref={rightZoneRef} className="flex shrink-0 items-center gap-1.5 sm:gap-3.5">
             {/* Expandable Inline Search (hidden on < md because Search lives in the floating bottom dock) */}
             <form onSubmit={handleSearchSubmit} className="hidden items-center md:flex">
@@ -447,19 +446,6 @@ export default function CustomerLayout() {
                       Help Center
                     </Link>
                   </div>
-
-                  {adminChecked && isAdmin && (
-                    <div className="border-t border-white/10 py-1">
-                      <Link
-                        to={ROUTES.ADMIN_DASHBOARD}
-                        onClick={() => setProfileOpen(false)}
-                        className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
-                      >
-                        <ShieldCheck size={15} className="text-primary" />
-                        Admin Console
-                      </Link>
-                    </div>
-                  )}
 
                   <div className="border-t border-white/10 pt-1">
                     {!isAuthenticated ? (
