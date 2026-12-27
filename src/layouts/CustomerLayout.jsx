@@ -149,32 +149,44 @@ export default function CustomerLayout() {
     showToast('Signed out of Netflix.');
   };
 
+  const isMobileDetailPage = /^\/movies\/[^/]+$/.test(pathname);
+  const mobilePageTitle =
+    pathname === ROUTES.HOME
+      ? 'Home'
+      : pathname === ROUTES.MY_NETFLIX
+        ? activeProfile?.name || 'My List'
+        : pathname === ROUTES.SEARCH
+          ? 'Search'
+          : search.includes('type=web_series')
+            ? 'Shows'
+            : search.includes('type=anime')
+              ? 'Anime'
+              : search.includes('type=movie')
+                ? 'Movies'
+                : 'Explore';
+
   return (
     <div className="flex min-h-screen w-full max-w-[100vw] flex-col bg-[#141414] text-on-surface overflow-x-clip">
-      {/* Dynamic Header: transparent blended gradient at top -> solid #070B0C on scroll (matches reference screenshots) */}
+      {/* Dynamic Header: hidden on mobile Title Details (Image 3 uses its own pure back bar!) */}
       <header
         className={cn(
           'sticky top-0 z-50 w-full transition-all duration-300 ease-out',
+          isMobileDetailPage && 'hidden md:block',
           isScrolled
             ? 'border-b border-white/[0.06] bg-[#070B0C]/95 shadow-[0_8px_30px_rgba(0,0,0,0.55)] backdrop-blur-md'
             : 'border-b border-transparent bg-gradient-to-b from-[#070B0C]/85 via-[#070B0C]/35 to-transparent'
         )}
       >
-        <div className="flex h-[68px] w-full items-center justify-between gap-2 px-[3.5%] sm:h-[80px] sm:gap-4">
-          {/* Left Cluster: Logo + Pill Navigation */}
-          <div className="flex items-center gap-3 lg:gap-7">
-            <button
-              type="button"
-              onClick={() => setMobileOpen((prev) => !prev)}
-              aria-label="Toggle navigation"
-              aria-expanded={mobileOpen}
-              className="rounded-full p-2 text-white hover:bg-white/10 lg:hidden"
-            >
-              {mobileOpen ? <X size={21} /> : <Menu size={21} />}
-            </button>
-
-            <Logo to={ROUTES.HOME} size="md" variant="horizontal" className="hidden sm:inline-flex" />
-            <Logo to={ROUTES.HOME} size="md" variant="compact" className="sm:hidden" />
+        <div className="flex h-[62px] w-full items-center justify-between gap-2 px-4 sm:h-[76px] sm:gap-4 sm:px-[3.5%] lg:h-[80px]">
+          {/* Left Cluster: Mobile (Logo + Page Name — NO hamburger 3-bars!) | Desktop (Logo + Pill Nav) */}
+          <div className="flex items-center gap-2.5 lg:gap-7">
+            <Logo to={ROUTES.HOME} size="md" variant="horizontal" className="hidden lg:inline-flex" />
+            <div className="flex items-center gap-2.5 lg:hidden">
+              <Logo to={ROUTES.HOME} size="md" variant="compact" />
+              <span className="text-[20px] font-bold tracking-tight text-white">
+                {mobilePageTitle}
+              </span>
+            </div>
 
             <nav aria-label="Primary navigation" className="hidden items-center gap-1 lg:flex">
               {PRIMARY_NAV.map((item) => {
@@ -241,8 +253,8 @@ export default function CustomerLayout() {
 
           {/* Right Cluster: Search, Alerts, Profile Avatar Dropdown (Admin inside) */}
           <div ref={rightZoneRef} className="flex shrink-0 items-center gap-1.5 sm:gap-3.5">
-            {/* Expandable Inline Search */}
-            <form onSubmit={handleSearchSubmit} className="flex items-center">
+            {/* Expandable Inline Search (hidden on < md because Search lives in the floating bottom dock) */}
+            <form onSubmit={handleSearchSubmit} className="hidden items-center md:flex">
               {searchOpen ? (
                 <div className="flex items-center rounded-full border border-white/30 bg-[#1c1c1e] px-3 py-1.5 backdrop-blur-sm">
                   <Search size={15} className="mr-2 shrink-0 text-[#e5e5e7]" />
@@ -320,8 +332,8 @@ export default function CustomerLayout() {
               )}
             </div>
 
-            {/* Profile Avatar Menu (Admin Console neatly tucked inside) */}
-            <div className="relative">
+            {/* Profile Avatar Menu (hidden on < md because Profile lives in the floating bottom dock) */}
+            <div className="relative hidden md:block">
               <button
                 type="button"
                 aria-label="Account menu"
