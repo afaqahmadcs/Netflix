@@ -39,6 +39,13 @@ import TitleArtwork from './TitleArtwork';
  * - 3-column Trailers & More grid.
  * - About <Title> footer block.
  */
+function getModalHeadingClass(title = '') {
+  const len = title.length;
+  if (len > 32) return 'text-[1.2rem] leading-[1.06] sm:text-[2rem]';
+  if (len > 22) return 'text-[1.45rem] leading-[1.04] sm:text-[2.35rem]';
+  return 'text-[1.95rem] leading-none sm:text-[2.95rem]';
+}
+
 export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
   const { isInWatchlist, isLiked, toggleWatchlist, toggleLike, recordTrailerView } =
     useEngagement();
@@ -269,7 +276,12 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
             />
 
             <div className="absolute bottom-6 left-6 right-6 flex flex-col gap-3.5 sm:bottom-8 sm:left-10 sm:right-10">
-              <h2 className="font-display text-[1.95rem] font-black uppercase leading-none tracking-[-0.025em] text-white drop-shadow-[0_3px_14px_rgba(0,0,0,0.85)] sm:text-[2.95rem]">
+              <h2
+                className={cn(
+                  'font-display font-black uppercase tracking-[-0.025em] text-white drop-shadow-[0_3px_14px_rgba(0,0,0,0.85)] line-clamp-2',
+                  getModalHeadingClass(currentMovie.title)
+                )}
+              >
                 {currentMovie.title}
               </h2>
 
