@@ -259,7 +259,7 @@ export default function ProfileSelectionPage() {
           </p>
         )}
 
-        <div className="mt-10 flex max-w-5xl flex-wrap items-start justify-center gap-6 sm:gap-8">
+        <div className="mx-auto mt-10 grid max-w-5xl grid-cols-3 justify-items-center gap-4 sm:flex sm:flex-wrap sm:items-start sm:justify-center sm:gap-8">
           {profiles.map((profile) => (
             <button
               key={profile.id}
