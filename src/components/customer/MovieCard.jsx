@@ -19,9 +19,9 @@ import {
 } from '../../utils/youtube';
 import TitleArtwork from './TitleArtwork';
 
-const HOVER_OPEN_DELAY_MS = 220;
-const HOVER_AUTOPLAY_DELAY_MS = 320;
-const IFRAME_SETTLE_DELAY_MS = 1800;
+const HOVER_OPEN_DELAY_MS = 90;
+const HOVER_AUTOPLAY_DELAY_MS = 0;
+const IFRAME_SETTLE_DELAY_MS = 250;
 const DRAWER_EST_HEIGHT = 112;
 
 /**

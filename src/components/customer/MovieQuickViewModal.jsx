@@ -99,10 +99,8 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
     setActiveTrailerId(currentMovie.primaryTrailer?.id || currentMovie.trailers?.[0]?.id || null);
     overlayRef.current?.scrollTo({ top: 0, behavior: 'auto' });
 
-    const autoTimer = setTimeout(() => {
-      claimActivePreview('modal');
-      setHeroAutoPlay(true);
-    }, 250);
+    claimActivePreview('modal');
+    setHeroAutoPlay(true);
 
     let cancelled = false;
     setLoadingRelated(true);
@@ -118,7 +116,6 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
       });
 
     return () => {
-      clearTimeout(autoTimer);
       cancelled = true;
       releaseActivePreview('modal');
     };

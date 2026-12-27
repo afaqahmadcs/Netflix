@@ -89,14 +89,11 @@ export default function HeroBanner({
     setPausedByScroll(false);
     initialMutedRef.current = isMuted;
     if (!canPreview) return undefined;
-    const t = setTimeout(() => {
-      if (typeof window !== 'undefined' && window.innerWidth >= 1024 && window.scrollY < 160) {
-        claimActivePreview('hero');
-        setHeroAutoPlay(true);
-      }
-    }, 900);
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024 && window.scrollY < 160) {
+      claimActivePreview('hero');
+      setHeroAutoPlay(true);
+    }
     return () => {
-      clearTimeout(t);
       if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
       releaseActivePreview('hero');
     };
@@ -218,7 +215,7 @@ export default function HeroBanner({
               referrerPolicy="strict-origin-when-cross-origin"
               onLoad={() => {
                 if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
-                fadeTimerRef.current = setTimeout(() => setIframeLoaded(true), 900);
+                fadeTimerRef.current = setTimeout(() => setIframeLoaded(true), 180);
               }}
               style={{
                 position: 'absolute',
