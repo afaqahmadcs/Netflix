@@ -28,6 +28,8 @@ export const ROUTES = {
   ADMIN_MOVIES: '/admin/movies',
   ADMIN_MOVIE_NEW: '/admin/movies/new',
   ADMIN_MOVIE_EDIT: '/admin/movies/:id/edit',
+  ADMIN_TRAILERS: '/admin/trailers',
+  ADMIN_TAXONOMY: '/admin/taxonomy',
   ADMIN_CINEMAS: '/admin/cinemas',
   ADMIN_SHOWTIMES: '/admin/showtimes',
   ADMIN_BOOKINGS: '/admin/bookings',

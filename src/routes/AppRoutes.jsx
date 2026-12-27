@@ -25,6 +25,8 @@ import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
 import AdminMoviesPage from '../pages/admin/AdminMoviesPage';
 import AdminAddMoviePage from '../pages/admin/AdminAddMoviePage';
 import AdminEditMoviePage from '../pages/admin/AdminEditMoviePage';
+import AdminTrailersPage from '../pages/admin/AdminTrailersPage';
+import AdminTaxonomyPage from '../pages/admin/AdminTaxonomyPage';
 import AdminCinemasPage from '../pages/admin/AdminCinemasPage';
 import AdminShowtimesPage from '../pages/admin/AdminShowtimesPage';
 import AdminBookingsPage from '../pages/admin/AdminBookingsPage';
@@ -77,6 +79,8 @@ export default function AppRoutes() {
         <Route path={ROUTES.ADMIN_MOVIES} element={<AdminMoviesPage />} />
         <Route path={ROUTES.ADMIN_MOVIE_NEW} element={<AdminAddMoviePage />} />
         <Route path={ROUTES.ADMIN_MOVIE_EDIT} element={<AdminEditMoviePage />} />
+        <Route path={ROUTES.ADMIN_TRAILERS} element={<AdminTrailersPage />} />
+        <Route path={ROUTES.ADMIN_TAXONOMY} element={<AdminTaxonomyPage />} />
         <Route path={ROUTES.ADMIN_CINEMAS} element={<AdminCinemasPage />} />
         <Route path={ROUTES.ADMIN_SHOWTIMES} element={<AdminShowtimesPage />} />
         <Route path={ROUTES.ADMIN_BOOKINGS} element={<AdminBookingsPage />} />

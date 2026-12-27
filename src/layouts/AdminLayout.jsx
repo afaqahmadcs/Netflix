@@ -10,7 +10,7 @@ import {
   Plus,
   Settings,
   ShieldCheck,
-  Tv,
+  Tag,
   Users,
   X,
 } from 'lucide-react';
@@ -31,8 +31,8 @@ const NAV_GROUPS = [
     items: [
       { label: 'Movies & Titles', to: ROUTES.ADMIN_MOVIES, icon: Film, end: true },
       { label: 'Add New Title', to: ROUTES.ADMIN_MOVIE_NEW, icon: Plus },
-      { label: 'Series & Shows', to: `${ROUTES.ADMIN_MOVIES}?type=web_series`, icon: Tv, badge: 'Next' },
-      { label: 'Trailers', to: ROUTES.ADMIN_MOVIES, icon: Clapperboard, badge: 'Next', inactiveHint: true },
+      { label: 'Trailers Audit', to: ROUTES.ADMIN_TRAILERS, icon: Clapperboard },
+      { label: 'Genres & OTT', to: ROUTES.ADMIN_TAXONOMY, icon: Tag },
     ],
   },
   {
