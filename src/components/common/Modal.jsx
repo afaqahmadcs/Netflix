@@ -36,17 +36,28 @@ export default function Modal({
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between gap-4">
-          {title && <h2 className="text-headline-md font-bold text-white">{title}</h2>}
+        {title ? (
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <h2 className="text-headline-md font-bold text-white">{title}</h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close modal"
+              className="rounded-full p-1.5 text-muted transition-colors hover:bg-surface-elevated hover:text-white"
+            >
+              <X size={20} />
+            </button>
+          </div>
+        ) : (
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-full p-1.5 text-muted transition-colors hover:bg-surface-elevated hover:text-white"
+            className="absolute right-3 top-3 z-30 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur-sm transition-colors hover:bg-black/90"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
-        </div>
+        )}
         {children}
       </div>
     </div>
