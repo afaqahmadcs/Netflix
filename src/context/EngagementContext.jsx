@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
@@ -14,15 +14,21 @@ const EngagementContext = createContext(null);
 
 /**
  * Shared Supabase Auth + Engagement provider (`watchlist`, `title_likes`, `trailer_history`).
- * - Strictly database-backed when authenticated.
- * - Shows a concise, honest sign-in toast prompt when signed out (no fake local saves).
+ * - Verifies admin privileges exclusively via server-side `public.is_admin()` RPC.
+ * - Uses a monotonic request sequence ref to prevent race conditions in React StrictMode.
+ * - Shows honest sign-in prompts when signed out (no fake local saves).
  */
 export function EngagementProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [session, setSession] = useState(null);
   const [authReady, setAuthReady] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminChecked, setAdminChecked] = useState(false);
   const [watchlistIds, setWatchlistIds] = useState(() => new Set());
   const [likedIds, setLikedIds] = useState(() => new Set());
   const [toast, setToast] = useState(null);
+
+  const authSeqRef = useRef(0);
 
   const showToast = useCallback((message, { showSignIn = false, tone = 'info' } = {}) => {
     setToast({ message, showSignIn, tone, id: Date.now() });
@@ -34,7 +40,7 @@ export function EngagementProvider({ children }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const hydrateEngagement = useCallback(async (userId) => {
+  const hydrateEngagement = useCallback(async (userId, seq) => {
     if (!userId) {
       setWatchlistIds(new Set());
       setLikedIds(new Set());
@@ -42,6 +48,7 @@ export function EngagementProvider({ children }) {
     }
     try {
       const data = await fetchUserEngagement(userId);
+      if (authSeqRef.current !== seq) return;
       setWatchlistIds(new Set(data.watchlistIds));
       setLikedIds(new Set(data.likedIds));
     } catch {
@@ -49,32 +56,101 @@ export function EngagementProvider({ children }) {
     }
   }, []);
 
+  const verifyAdminRole = useCallback(async (userId, seq) => {
+    if (!supabase || !userId) {
+      if (authSeqRef.current === seq) {
+        setIsAdmin(false);
+        setAdminChecked(true);
+      }
+      return false;
+    }
+    try {
+      const { data, error } = await supabase.rpc('is_admin');
+      const allowed = !error && data === true;
+      if (authSeqRef.current === seq) {
+        setIsAdmin(allowed);
+        setAdminChecked(true);
+      }
+      return allowed;
+    } catch {
+      if (authSeqRef.current === seq) {
+        setIsAdmin(false);
+        setAdminChecked(true);
+      }
+      return false;
+    }
+  }, []);
+
+  const applySession = useCallback(
+    async (nextSession) => {
+      const seq = ++authSeqRef.current;
+      const nextUser = nextSession?.user || null;
+      setSession(nextSession || null);
+      setUser(nextUser);
+      setAdminChecked(false);
+      setIsAdmin(false);
+      await Promise.all([
+        hydrateEngagement(nextUser?.id || null, seq),
+        verifyAdminRole(nextUser?.id || null, seq),
+      ]);
+      if (authSeqRef.current === seq) {
+        setAuthReady(true);
+      }
+    },
+    [hydrateEngagement, verifyAdminRole]
+  );
+
+  const refreshAdminStatus = useCallback(async () => {
+    if (!supabase || !user?.id) {
+      setIsAdmin(false);
+      setAdminChecked(true);
+      return false;
+    }
+    const seq = ++authSeqRef.current;
+    return verifyAdminRole(user.id, seq);
+  }, [user?.id, verifyAdminRole]);
+
+  const signOut = useCallback(async () => {
+    if (!supabase) return { error: new Error('Supabase client is not configured.') };
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      showToast(error.message || 'Unable to sign out.', { tone: 'error' });
+      return { error };
+    }
+    ++authSeqRef.current;
+    setSession(null);
+    setUser(null);
+    setIsAdmin(false);
+    setAdminChecked(true);
+    setWatchlistIds(new Set());
+    setLikedIds(new Set());
+    showToast('Signed out successfully.');
+    return { error: null };
+  }, [showToast]);
+
   useEffect(() => {
     if (!supabase) {
       setAuthReady(true);
+      setAdminChecked(true);
       return undefined;
     }
 
-    let mounted = true;
+    let active = true;
     supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
-      const nextUser = data?.session?.user || null;
-      setUser(nextUser);
-      hydrateEngagement(nextUser?.id || null);
-      setAuthReady(true);
+      if (!active) return;
+      applySession(data?.session || null);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      const nextUser = session?.user || null;
-      setUser(nextUser);
-      hydrateEngagement(nextUser?.id || null);
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) return;
+      applySession(nextSession || null);
     });
 
     return () => {
-      mounted = false;
+      active = false;
       listener?.subscription?.unsubscribe();
     };
-  }, [hydrateEngagement]);
+  }, [applySession]);
 
   const toggleWatchlist = useCallback(
     async (movieId, movieTitle) => {
@@ -148,8 +224,13 @@ export function EngagementProvider({ children }) {
 
   const value = {
     user,
+    session,
     authReady,
     isAuthenticated: Boolean(user),
+    isAdmin,
+    adminChecked,
+    refreshAdminStatus,
+    signOut,
     watchlistIds,
     likedIds,
     isInWatchlist: (id) => watchlistIds.has(id),

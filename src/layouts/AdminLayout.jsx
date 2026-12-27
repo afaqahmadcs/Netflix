@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Building2,
   CalendarClock,
@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { Logo } from '../components/common';
+import { useEngagement } from '../context/EngagementContext';
 import { ROUTES } from '../routes/routePaths';
 import { cn } from '../utils/formatters';
 
@@ -29,6 +30,14 @@ const ADMIN_NAV = [
 
 export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const navigate = useNavigate();
+  const { signOut } = useEngagement();
+
+  const handleSignOut = async () => {
+    setSidebarOpen(false);
+    await signOut();
+    navigate(ROUTES.LOGIN, { replace: true });
+  };
 
   const SidebarContent = (
     <div className="flex h-full flex-col bg-surface-secondary">
@@ -81,13 +90,14 @@ export default function AdminLayout() {
           <ExternalLink size={16} />
           Customer Site
         </Link>
-        <Link
-          to={ROUTES.AUTH}
-          className="flex items-center gap-3 rounded px-3 py-2 text-label-md text-on-surface-secondary transition-colors hover:bg-surface-elevated hover:text-white"
+        <button
+          type="button"
+          onClick={handleSignOut}
+          className="flex w-full items-center gap-3 rounded px-3 py-2 text-left text-label-md text-on-surface-secondary transition-colors hover:bg-surface-elevated hover:text-white"
         >
           <LogOut size={16} />
           Sign Out
-        </Link>
+        </button>
       </div>
     </div>
   );
@@ -123,7 +133,7 @@ export default function AdminLayout() {
               <Menu size={20} />
             </button>
             <span className="text-label-md font-semibold text-on-surface-secondary">
-              CineVerse Administration
+              Netflix Administration
             </span>
           </div>
           <div className="flex items-center gap-3 text-label-sm">
