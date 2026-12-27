@@ -83,31 +83,56 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying, speedOpen, reportOpen]);
 
-  // Request browser fullscreen on mount (+ optional landscape unlock on exit)
+  // Auto-enter fullscreen AND lock to horizontal landscape on mobile immediately when Play opens
   useEffect(() => {
     const el = containerRef.current;
-    if (el?.requestFullscreen && !document.fullscreenElement) {
-      el.requestFullscreen().catch(() => {});
-    }
-    const onFsChange = () => {
-      const active = Boolean(document.fullscreenElement);
-      setIsFullscreen(active);
-      if (!active) {
-        try {
-          window.screen?.orientation?.unlock?.();
-        } catch {
-          // Ignore unsupported orientation API
-        }
+    const isMobileLike =
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 900 || window.matchMedia?.('(pointer: coarse)').matches);
+
+    const lockLandscape = () => {
+      if (!isMobileLike) return;
+      try {
+        window.screen?.orientation?.lock?.('landscape').catch(() => {});
+      } catch {
+        // iOS Safari & desktop browsers may not allow orientation.lock
       }
     };
-    document.addEventListener('fullscreenchange', onFsChange);
-    return () => {
-      document.removeEventListener('fullscreenchange', onFsChange);
+
+    const unlockOrientation = () => {
       try {
         window.screen?.orientation?.unlock?.();
       } catch {
         // Ignore unsupported orientation API
       }
+    };
+
+    if (el?.requestFullscreen && !document.fullscreenElement) {
+      const req = el.requestFullscreen();
+      if (req && typeof req.then === 'function') {
+        req.then(lockLandscape).catch(() => lockLandscape());
+      } else {
+        lockLandscape();
+      }
+    } else if (document.fullscreenElement) {
+      lockLandscape();
+    } else {
+      lockLandscape();
+    }
+
+    const onFsChange = () => {
+      const active = Boolean(document.fullscreenElement);
+      setIsFullscreen(active);
+      if (active) {
+        lockLandscape();
+      } else {
+        unlockOrientation();
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      unlockOrientation();
       if (document.fullscreenElement) {
         document.exitFullscreen?.().catch(() => {});
       }
@@ -289,34 +314,36 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
           )}
         </div>
       ) : (
-        <div className="relative h-full min-h-0 w-full flex-1 overflow-hidden bg-black">
-          <iframe
-            ref={iframeRef}
-            key={videoId}
-            src={embedUrl}
-            width="100%"
-            height="100%"
-            title={trailer?.title || `${titleName} trailer`}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-            onLoad={handleIframeLoad}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              width: '100%',
-              height: '100%',
-              minWidth: '100%',
-              minHeight: '100%',
-              maxWidth: 'none',
-              maxHeight: 'none',
-              border: 0,
-            }}
-            className="pointer-events-none"
-          />
+        <div className="relative flex h-full min-h-0 w-full flex-1 items-center justify-center overflow-hidden bg-black">
+          <div className="relative h-full w-full">
+            <iframe
+              ref={iframeRef}
+              key={videoId}
+              src={embedUrl}
+              width="100%"
+              height="100%"
+              title={trailer?.title || `${titleName} trailer`}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              onLoad={handleIframeLoad}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                width: '100%',
+                height: '100%',
+                minWidth: '100%',
+                minHeight: '100%',
+                maxWidth: 'none',
+                maxHeight: 'none',
+                border: 0,
+              }}
+              className="pointer-events-none"
+            />
+          </div>
           {/* Clean click shield so tapping toggles Play/Pause via our bar without popping YouTube's pause shelf */}
           <button
             type="button"
