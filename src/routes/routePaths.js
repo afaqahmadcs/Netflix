@@ -11,6 +11,9 @@ export const ROUTES = {
   SEARCH: '/search',
   MY_NETFLIX: '/my-netflix',
   MOVIE_DETAILS: '/movies/:slug',
+  THEATERS: '/theaters',
+  THEATER_DETAILS: '/theaters/:slug',
+  THEATER_HALL_PREVIEW: '/theaters/:slug/halls/:hallId',
   SEAT_SELECTION: '/movies/:slug/seats',
   CHECKOUT: '/checkout',
   BOOKING_CONFIRMATION: '/booking/confirmation/:bookingId',
@@ -39,6 +42,9 @@ export const ROUTES = {
 };
 
 export const buildMovieDetailsPath = (slug) => `/movies/${slug}`;
-export const buildSeatSelectionPath = (slug) => `/movies/${slug}/seats`;
+export const buildTheaterDetailsPath = (slug) => `/theaters/${slug}`;
+export const buildTheaterHallPreviewPath = (slug, hallId) => `/theaters/${slug}/halls/${hallId}`;
+export const buildSeatSelectionPath = (slug, showtimeId = '') =>
+  showtimeId ? `/movies/${slug}/seats?showtime=${encodeURIComponent(showtimeId)}` : `/movies/${slug}/seats`;
 export const buildBookingConfirmationPath = (bookingId) => `/booking/confirmation/${bookingId}`;
 export const buildAdminMovieEditPath = (id) => `/admin/movies/${id}/edit`;

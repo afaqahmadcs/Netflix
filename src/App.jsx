@@ -49,16 +49,18 @@ function StartupGate() {
   });
   const [routingResolved, setRoutingResolved] = useState(false);
 
+  const isPublicVenueRoute = pathname === ROUTES.THEATERS || pathname.startsWith('/theaters/');
+
   useEffect(() => {
     if (resolvedRef.current || !introComplete || !authReady) return;
     resolvedRef.current = true;
 
     if (!isAuthenticated) {
-      if (![ROUTES.AUTH, ROUTES.LOGIN, ROUTES.REGISTER].includes(pathname)) {
+      if (!isPublicVenueRoute && ![ROUTES.AUTH, ROUTES.LOGIN, ROUTES.REGISTER].includes(pathname)) {
         navigate(ROUTES.LOGIN, { replace: true });
       }
     } else if (!hasSelectedProfile(userId)) {
-      if (!pathname.startsWith('/profiles') && ![ROUTES.ACCOUNT, ROUTES.SETTINGS, ROUTES.HELP].includes(pathname)) {
+      if (!isPublicVenueRoute && !pathname.startsWith('/profiles') && ![ROUTES.ACCOUNT, ROUTES.SETTINGS, ROUTES.HELP].includes(pathname)) {
         navigate('/profiles', { replace: true });
       }
     } else if ([ROUTES.AUTH, ROUTES.LOGIN, ROUTES.REGISTER, '/profiles'].includes(pathname)) {
@@ -66,19 +68,19 @@ function StartupGate() {
     }
 
     setRoutingResolved(true);
-  }, [authReady, introComplete, isAuthenticated, navigate, pathname, userId]);
+  }, [authReady, introComplete, isAuthenticated, isPublicVenueRoute, navigate, pathname, userId]);
 
   useEffect(() => {
     if (!routingResolved || !authReady) return;
 
     if (!isAuthenticated) {
-      if (![ROUTES.AUTH, ROUTES.LOGIN, ROUTES.REGISTER].includes(pathname)) {
+      if (!isPublicVenueRoute && ![ROUTES.AUTH, ROUTES.LOGIN, ROUTES.REGISTER].includes(pathname)) {
         navigate(ROUTES.LOGIN, { replace: true });
       }
-    } else if (!hasSelectedProfile(userId) && !pathname.startsWith('/profiles') && ![ROUTES.ACCOUNT, ROUTES.SETTINGS, ROUTES.HELP].includes(pathname)) {
+    } else if (!isPublicVenueRoute && !hasSelectedProfile(userId) && !pathname.startsWith('/profiles') && ![ROUTES.ACCOUNT, ROUTES.SETTINGS, ROUTES.HELP].includes(pathname)) {
       navigate('/profiles', { replace: true });
     }
-  }, [authReady, isAuthenticated, navigate, pathname, routingResolved, userId]);
+  }, [authReady, isAuthenticated, isPublicVenueRoute, navigate, pathname, routingResolved, userId]);
 
   if (!introComplete) {
     return <StartupIntro onComplete={() => setIntroComplete(true)} />;

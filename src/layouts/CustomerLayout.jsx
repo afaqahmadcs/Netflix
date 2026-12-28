@@ -36,6 +36,7 @@ const PRIMARY_NAV = [
   { label: 'Movies', to: `${ROUTES.MOVIES}?type=movie` },
   { label: 'Shows', to: `${ROUTES.MOVIES}?type=web_series` },
   { label: 'Anime', to: `${ROUTES.MOVIES}?type=anime` },
+  { label: 'Theaters', to: ROUTES.THEATERS },
   { label: 'My Netflix', to: ROUTES.MY_NETFLIX },
 ];
 
@@ -96,6 +97,7 @@ export default function CustomerLayout() {
 
   const isNavActive = (to) => {
     if (to === ROUTES.HOME) return pathname === ROUTES.HOME;
+    if (to === ROUTES.THEATERS) return pathname === ROUTES.THEATERS || pathname.startsWith('/theaters/');
     if (to === ROUTES.MY_NETFLIX) return pathname === ROUTES.MY_NETFLIX;
     if (to.includes('?')) {
       const [targetPath, targetQuery] = to.split('?');
@@ -148,11 +150,13 @@ export default function CustomerLayout() {
     showToast('Signed out of Netflix.');
   };
 
-  const isMobileDetailPage = /^\/movies\/[^/]+$/.test(pathname);
+  const isMobileDetailPage = /^\/(movies|theaters)\/[^/]+$/.test(pathname);
   const mobilePageTitle =
     pathname === ROUTES.HOME
       ? 'Home'
-      : pathname === ROUTES.MY_NETFLIX
+      : pathname.startsWith(ROUTES.THEATERS)
+        ? 'Theaters'
+        : pathname === ROUTES.MY_NETFLIX
         ? activeProfile?.name || 'My List'
         : pathname === ROUTES.SEARCH
           ? 'Search'
