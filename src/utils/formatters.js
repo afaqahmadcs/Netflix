@@ -18,6 +18,68 @@ export function formatCurrency(amount, { code = false } = {}) {
   return code ? `PKR ${formatted}` : `Rs ${formatted}`;
 }
 
+const CURRENCY_FORMAT_DEFAULTS = {
+  PKR: { locale: 'en-PK', exponent: 0 },
+  KRW: { locale: 'ko-KR', exponent: 0 },
+  AED: { locale: 'en-AE', exponent: 2 },
+  GBP: { locale: 'en-GB', exponent: 2 },
+  USD: { locale: 'en-US', exponent: 2 },
+  CAD: { locale: 'en-CA', exponent: 2 },
+};
+
+const ISO_CURRENCY_RE = /^[A-Z]{3}$/;
+
+const INVALID_MONEY_DISPLAY = '—';
+
+/**
+ * Format an integer minor-unit monetary value using ISO 4217 rules.
+ * Supports PKR, AED, GBP, USD, CAD, and KRW (plus any valid ISO 4217 code).
+ * Fails closed: returns "—" for invalid, missing, fractional, unsafe, or non-ISO inputs.
+ *
+ * Examples:
+ *   formatMoneyMinor(1500, 'PKR', 0)  -> "Rs 1,500"
+ *   formatMoneyMinor(4550, 'AED', 2)  -> "AED 45.50"
+ *   formatMoneyMinor(1650, 'USD', 2)  -> "$16.50"
+ *   formatMoneyMinor(15000, 'KRW', 0) -> "₩15,000"
+ */
+export function formatMoneyMinor(amountMinor, currencyCode, exponent) {
+  if (typeof currencyCode !== 'string') return INVALID_MONEY_DISPLAY;
+  const safeCode = currencyCode.trim().toUpperCase();
+  if (!ISO_CURRENCY_RE.test(safeCode)) return INVALID_MONEY_DISPLAY;
+
+  let numeric;
+  if (typeof amountMinor === 'number') {
+    numeric = amountMinor;
+  } else if (typeof amountMinor === 'string') {
+    const trimmed = amountMinor.trim();
+    if (!trimmed) return INVALID_MONEY_DISPLAY;
+    numeric = Number(trimmed);
+  } else {
+    return INVALID_MONEY_DISPLAY;
+  }
+
+  if (!Number.isSafeInteger(numeric)) return INVALID_MONEY_DISPLAY;
+
+  const meta = CURRENCY_FORMAT_DEFAULTS[safeCode];
+  const safeExponent =
+    exponent === 0 || exponent === 2 ? exponent : (meta?.exponent ?? 2);
+
+  const safeMinor = numeric === 0 ? 0 : numeric;
+  const majorAmount = safeMinor === 0 ? 0 : safeMinor / 10 ** safeExponent;
+  const locale = meta?.locale || 'en-US';
+
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: safeCode,
+      minimumFractionDigits: safeExponent,
+      maximumFractionDigits: safeExponent,
+    }).format(majorAmount);
+  } catch {
+    return INVALID_MONEY_DISPLAY;
+  }
+}
+
 /**
  * Format duration in minutes as "2h 24m".
  * Returns empty string when minutes are missing or invalid.
