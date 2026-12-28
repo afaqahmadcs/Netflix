@@ -24,18 +24,19 @@ import {
   buildYouTubePreviewEmbedUrl,
   buildYouTubeThumbnailUrl,
   buildYouTubeWatchUrl,
+  sendYouTubeCommand,
   sendYouTubeMuteCommand,
+  warmYouTubeTrailer,
 } from '../../utils/youtube';
 
 function normalizeKey(str) {
   return String(str || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
-function ClipSlide({ clip, isActive, onToggleMute, isMuted }) {
+function ClipSlide({ clip, isActive, isNext, onToggleMute, isMuted }) {
   const { isInWatchlist, isLiked, toggleWatchlist, toggleLike, showToast } = useEngagement();
   const iframeRef = useRef(null);
   const [iframeLoaded, setIframeLoaded] = useState(false);
-  const initialMutedRef = useRef(isMuted);
 
   const videoId = clip.youtubeVideoId;
   const linkedMovie = clip.movie || null;
@@ -43,19 +44,42 @@ function ClipSlide({ clip, isActive, onToggleMute, isMuted }) {
   const liked = linkedMovie ? isLiked(linkedMovie.id) : false;
   const watchUrl = buildYouTubeWatchUrl(videoId);
 
-  useEffect(() => {
-    if (isActive) {
-      initialMutedRef.current = isMuted;
-      setIframeLoaded(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isActive, clip.id]);
+  // Keep player mounted when active OR immediately next so swiping up starts playback in milliseconds!
+  const shouldMountPlayer = isActive || isNext;
+
+  // Freeze initial embed URL while mounted so next->active NEVER reloads the iframe!
+  const stableEmbedUrlRef = useRef(null);
+  if (!shouldMountPlayer) {
+    stableEmbedUrlRef.current = null;
+  } else if (!stableEmbedUrlRef.current) {
+    stableEmbedUrlRef.current = buildYouTubePreviewEmbedUrl(videoId, {
+      muted: true,
+      autoplay: isActive,
+    });
+  }
+  const embedUrl = stableEmbedUrlRef.current;
 
   useEffect(() => {
-    if (isActive && iframeLoaded && iframeRef.current) {
-      sendYouTubeMuteCommand(iframeRef.current, isMuted);
+    if (!shouldMountPlayer) {
+      setIframeLoaded(false);
     }
-  }, [isMuted, isActive, iframeLoaded]);
+  }, [shouldMountPlayer]);
+
+  useEffect(() => {
+    if (isActive) {
+      if (iframeLoaded && iframeRef.current) {
+        sendYouTubeMuteCommand(iframeRef.current, isMuted);
+        sendYouTubeCommand(iframeRef.current, 'playVideo');
+      }
+    } else if (isNext && iframeLoaded && iframeRef.current) {
+      sendYouTubeMuteCommand(iframeRef.current, true);
+      sendYouTubeCommand(iframeRef.current, 'pauseVideo');
+    }
+  }, [isActive, isNext, isMuted, iframeLoaded, clip.id]);
+
+  useEffect(() => {
+    if (shouldMountPlayer) warmYouTubeTrailer(videoId);
+  }, [shouldMountPlayer, videoId]);
 
   const handleShare = async () => {
     const shareUrl = linkedMovie
@@ -72,10 +96,6 @@ function ClipSlide({ clip, isActive, onToggleMute, isMuted }) {
       // Ignore cancelled share dialog
     }
   };
-
-  const embedUrl = isActive
-    ? buildYouTubePreviewEmbedUrl(videoId, { muted: initialMutedRef.current })
-    : null;
 
   const bgImage =
     linkedMovie?.posterUrl ||
@@ -107,19 +127,30 @@ function ClipSlide({ clip, isActive, onToggleMute, isMuted }) {
           />
         )}
 
-        {/* Full-bleed vertical 9:16 YouTube Short iframe */}
+        {/* Full-bleed vertical 9:16 YouTube Short iframe (kept stable across next->active so ZERO reload!) */}
         {embedUrl && (
           <iframe
             ref={iframeRef}
-            key={embedUrl}
+            key={clip.id}
             src={embedUrl}
             width="100%"
             height="100%"
+            loading="eager"
+            fetchPriority={isActive ? 'high' : 'low'}
             tabIndex={-1}
             title={`${clip.title} vertical short`}
             allow="autoplay; encrypted-media; picture-in-picture"
             referrerPolicy="strict-origin-when-cross-origin"
-            onLoad={() => setIframeLoaded(true)}
+            onLoad={() => {
+              setIframeLoaded(true);
+              if (isActive) {
+                sendYouTubeMuteCommand(iframeRef.current, isMuted);
+                sendYouTubeCommand(iframeRef.current, 'playVideo');
+              } else {
+                sendYouTubeMuteCommand(iframeRef.current, true);
+                sendYouTubeCommand(iframeRef.current, 'pauseVideo');
+              }
+            }}
             style={{
               position: 'absolute',
               top: 0,
@@ -131,8 +162,8 @@ function ClipSlide({ clip, isActive, onToggleMute, isMuted }) {
               border: 0,
             }}
             className={cn(
-              'transition-opacity duration-300',
-              iframeLoaded ? 'opacity-100' : 'opacity-0'
+              'transition-opacity duration-100',
+              iframeLoaded && isActive ? 'opacity-100' : 'opacity-0'
             )}
           />
         )}
@@ -368,6 +399,7 @@ export default function ClipsPage() {
             key={clip.id}
             clip={clip}
             isActive={idx === activeIndex}
+            isNext={idx === activeIndex + 1}
             isMuted={isMuted}
             onToggleMute={toggleMute}
           />

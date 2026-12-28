@@ -50,11 +50,11 @@ export function buildYouTubeEmbedUrl(videoId) {
  * Chromeless muted autoplay embed URL for Netflix-style hover & modal hero previews.
  * Uses enablejsapi=1 so our Mute/Unmute circular toggle can command the iframe via postMessage.
  */
-export function buildYouTubePreviewEmbedUrl(videoId, { muted = true, loop = true } = {}) {
+export function buildYouTubePreviewEmbedUrl(videoId, { muted = true, loop = true, autoplay = true } = {}) {
   const clean = typeof videoId === 'string' ? videoId.trim() : '';
   if (!isValidYouTubeVideoId(clean)) return null;
   const params = new URLSearchParams({
-    autoplay: '1',
+    autoplay: autoplay ? '1' : '0',
     mute: muted ? '1' : '0',
     controls: '0',
     rel: '0',
@@ -65,11 +65,53 @@ export function buildYouTubePreviewEmbedUrl(videoId, { muted = true, loop = true
     iv_load_policy: '3',
     enablejsapi: '1',
   });
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    params.set('origin', window.location.origin);
+  }
   if (loop) {
     params.set('loop', '1');
     params.set('playlist', clean);
   }
   return `https://www.youtube-nocookie.com/embed/${clean}?${params.toString()}`;
+}
+
+const warmedVideoIds = new Set();
+let originsWarmed = false;
+
+/**
+ * Warm YouTube DNS/TLS connections + preload thumbnail before user lifts finger on mobile.
+ * Safe, idempotent, zero duplicate DOM nodes.
+ */
+export function warmYouTubeTrailer(videoId) {
+  if (typeof document === 'undefined') return;
+
+  if (!originsWarmed) {
+    originsWarmed = true;
+    const origins = [
+      'https://www.youtube-nocookie.com',
+      'https://www.youtube.com',
+      'https://s.ytimg.com',
+      'https://i.ytimg.com',
+    ];
+    for (const href of origins) {
+      if (!document.querySelector(`link[rel="preconnect"][href="${href}"]`)) {
+        const link = document.createElement('link');
+        link.rel = 'preconnect';
+        link.href = href;
+        link.crossOrigin = 'anonymous';
+        document.head.appendChild(link);
+      }
+    }
+  }
+
+  const clean = typeof videoId === 'string' ? videoId.trim() : '';
+  if (!isValidYouTubeVideoId(clean) || warmedVideoIds.has(clean)) return;
+  warmedVideoIds.add(clean);
+
+  // Preload crisp poster thumbnail so frame 0 paints instantaneously
+  const thumb = new Image();
+  thumb.decoding = 'async';
+  thumb.src = `https://i.ytimg.com/vi/${clean}/hqdefault.jpg`;
 }
 
 /**

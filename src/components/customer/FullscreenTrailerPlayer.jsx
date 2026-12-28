@@ -18,6 +18,7 @@ import {
 import { claimActivePreview, releaseActivePreview } from '../../hooks/usePreviewSound';
 import {
   buildYouTubeFullscreenEmbedUrl,
+  buildYouTubeThumbnailUrl,
   buildYouTubeWatchUrl,
   sendYouTubeCommand,
   sendYouTubeCommandWithArgs,
@@ -44,12 +45,14 @@ function formatTime(sec) {
  * - Auto-hiding bottom bar: red progress rail, Play/Pause, -10s, +10s, Mute/Unmute,
  *   centered title name, Subtitles toggle, Speed menu, and Fullscreen toggle.
  */
-export default function FullscreenTrailerPlayer({ trailer, titleName, onClose }) {
+export default function FullscreenTrailerPlayer({ trailer, titleName, posterUrl, onClose }) {
   const containerRef = useRef(null);
   const iframeRef = useRef(null);
   const idleTimerRef = useRef(null);
+  const retryPlayTimerRef = useRef(null);
 
   const [controlsVisible, setControlsVisible] = useState(true);
+  const [iframeReady, setIframeReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -63,6 +66,7 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
   const videoId = trailer?.youtubeVideoId || null;
   const embedUrl = videoId ? buildYouTubeFullscreenEmbedUrl(videoId) : null;
   const watchUrl = videoId ? buildYouTubeWatchUrl(videoId) : trailer?.youtubeUrl || null;
+  const instantPoster = posterUrl || (videoId ? buildYouTubeThumbnailUrl(videoId, 'hqdefault') : null);
   const status = trailer?.embedStatus || 'unverified';
   const isBlocked = status === 'restricted' || status === 'unavailable' || !embedUrl;
 
@@ -194,14 +198,28 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  useEffect(() => {
+    setIframeReady(false);
+    return () => {
+      if (retryPlayTimerRef.current) clearTimeout(retryPlayTimerRef.current);
+    };
+  }, [videoId]);
+
   const handleIframeLoad = () => {
-    // Subscribe to YouTube infoDelivery updates so red progress bar tracks live playback
+    setIframeReady(true);
+    // Subscribe to YouTube infoDelivery updates and kick immediate playback
     try {
       iframeRef.current?.contentWindow?.postMessage(
         JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }),
         'https://www.youtube-nocookie.com'
       );
       sendYouTubeCommandWithArgs(iframeRef.current, 'addEventListener', ['onStateChange']);
+      sendYouTubeCommand(iframeRef.current, 'playVideo');
+      // One gentle retry for slow mobile decoders that ignore the first tick
+      if (retryPlayTimerRef.current) clearTimeout(retryPlayTimerRef.current);
+      retryPlayTimerRef.current = setTimeout(() => {
+        sendYouTubeCommand(iframeRef.current, 'playVideo');
+      }, 160);
     } catch {
       // Ignore cross-origin errors
     }
@@ -323,12 +341,30 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
       ) : (
         <div className="relative flex h-full min-h-0 w-full flex-1 items-center justify-center overflow-hidden bg-black">
           <div className="relative h-full w-full">
+            {/* Instant 0ms poster backdrop so users NEVER stare at a black box while YouTube initializes */}
+            {instantPoster && !iframeReady && (
+              <img
+                src={instantPoster}
+                alt=""
+                aria-hidden="true"
+                fetchPriority="high"
+                decoding="sync"
+                className="absolute inset-0 h-full w-full object-cover opacity-80"
+              />
+            )}
+            {!iframeReady && (
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/25">
+                <div className="h-9 w-9 animate-spin rounded-full border-[3px] border-white/25 border-t-[#E50914]" />
+              </div>
+            )}
             <iframe
               ref={iframeRef}
               key={videoId}
               src={embedUrl}
               width="100%"
               height="100%"
+              loading="eager"
+              fetchPriority="high"
               title={trailer?.title || `${titleName} trailer`}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
               allowFullScreen
@@ -348,7 +384,10 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, onClose })
                 maxHeight: 'none',
                 border: 0,
               }}
-              className="pointer-events-none"
+              className={cn(
+                'pointer-events-none transition-opacity duration-75',
+                iframeReady ? 'opacity-100' : 'opacity-0'
+              )}
             />
           </div>
           {/* Clean click shield so tapping toggles Play/Pause via our bar without popping YouTube's pause shelf */}

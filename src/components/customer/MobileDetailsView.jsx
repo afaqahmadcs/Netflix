@@ -18,7 +18,9 @@ import { buildMovieDetailsPath } from '../../routes/routePaths';
 import { cn, formatTrailerType } from '../../utils/formatters';
 import {
   buildYouTubePreviewEmbedUrl,
+  sendYouTubeCommand,
   sendYouTubeMuteCommand,
+  warmYouTubeTrailer,
 } from '../../utils/youtube';
 import CastRow from './CastRow';
 import FullscreenTrailerPlayer from './FullscreenTrailerPlayer';
@@ -48,13 +50,15 @@ export default function MobileDetailsView({ title, related = [] }) {
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
   const iframeRef = useRef(null);
-  const initialMutedRef = useRef(isMuted);
+  const initialMutedRef = useRef(true); // Start muted on mobile load so OS autoplay policy never stalls video
 
   useEffect(() => {
     setShowFullPlayer(false);
     setIframeLoaded(false);
     setSynopsisExpanded(false);
-    initialMutedRef.current = isMuted;
+    initialMutedRef.current = true; // Keep initial src muted so mobile OS autoplay starts instantly
+    const primaryVid = title?.primaryTrailer?.youtubeVideoId || title?.trailers?.[0]?.youtubeVideoId;
+    if (primaryVid) warmYouTubeTrailer(primaryVid);
     setActiveTrailerId(title?.primaryTrailer?.id || title?.trailers?.[0]?.id || null);
     setActiveTab(title?.castProfiles?.length ? 'cast' : 'trailers');
     claimActivePreview('mobile-details');
@@ -159,11 +163,16 @@ export default function MobileDetailsView({ title, related = [] }) {
             src={previewUrl}
             width="100%"
             height="100%"
+            loading="eager"
+            fetchPriority="high"
             tabIndex={-1}
             title={`${title.title} preview`}
             allow="autoplay; encrypted-media; picture-in-picture"
             referrerPolicy="strict-origin-when-cross-origin"
-            onLoad={() => setIframeLoaded(true)}
+            onLoad={() => {
+              setIframeLoaded(true);
+              sendYouTubeCommand(iframeRef.current, 'playVideo');
+            }}
             style={{
               position: 'absolute',
               top: 0,
@@ -179,7 +188,7 @@ export default function MobileDetailsView({ title, related = [] }) {
               border: 0,
             }}
             className={cn(
-              'pointer-events-none transition-opacity duration-300',
+              'pointer-events-none transition-opacity duration-100',
               iframeLoaded ? 'opacity-100' : 'opacity-0'
             )}
           />
@@ -230,6 +239,8 @@ export default function MobileDetailsView({ title, related = [] }) {
           {hasTrailer ? (
             <button
               type="button"
+              onTouchStart={() => warmYouTubeTrailer(videoId)}
+              onPointerDown={() => warmYouTubeTrailer(videoId)}
               onClick={() => handlePlay(activeTrailer)}
               className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[6px] bg-white text-[15px] font-bold text-[#141414] transition active:scale-[0.98]"
             >
@@ -379,6 +390,8 @@ export default function MobileDetailsView({ title, related = [] }) {
                   <button
                     key={t.id}
                     type="button"
+                    onTouchStart={() => warmYouTubeTrailer(t.youtubeVideoId)}
+                    onPointerDown={() => warmYouTubeTrailer(t.youtubeVideoId)}
                     onClick={() => handlePlay(t)}
                     className="flex w-full items-center gap-3 rounded-[8px] bg-[#1b1b1f] p-2 text-left active:scale-[0.99]"
                   >
@@ -439,6 +452,7 @@ export default function MobileDetailsView({ title, related = [] }) {
         <FullscreenTrailerPlayer
           trailer={activeTrailer}
           titleName={title.title}
+          posterUrl={title.backdropUrl || title.posterUrl}
           onClose={() => {
             setShowFullPlayer(false);
             claimActivePreview('mobile-details');

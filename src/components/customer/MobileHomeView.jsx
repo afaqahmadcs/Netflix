@@ -3,8 +3,14 @@ import { Check, Play, Plus } from 'lucide-react';
 import { useEngagement } from '../../context/EngagementContext';
 import { buildMovieDetailsPath, ROUTES } from '../../routes/routePaths';
 import { cn } from '../../utils/formatters';
+import { warmYouTubeTrailer } from '../../utils/youtube';
+
+const warmDetailsRoute = () => {
+  import('../../pages/customer/MovieDetailsPage').catch(() => {});
+};
 
 const FILTER_PILLS = [
+  { label: 'Theaters', to: ROUTES.THEATERS },
   { label: 'Shows', to: `${ROUTES.MOVIES}?type=web_series` },
   { label: 'Movies', to: `${ROUTES.MOVIES}?type=movie` },
   { label: 'Anime', to: `${ROUTES.MOVIES}?type=anime` },
@@ -104,6 +110,8 @@ export default function MobileHomeView({
                 {heroHasTrailer ? (
                   <button
                     type="button"
+                    onTouchStart={() => warmYouTubeTrailer(heroMovie.primaryTrailer?.youtubeVideoId)}
+                    onPointerDown={() => warmYouTubeTrailer(heroMovie.primaryTrailer?.youtubeVideoId)}
                     onClick={(e) => {
                       e.stopPropagation();
                       onPlayTrailer?.(heroMovie, heroMovie.primaryTrailer);
@@ -164,6 +172,14 @@ export default function MobileHomeView({
                   <Link
                     key={movie.id}
                     to={buildMovieDetailsPath(movie.slug)}
+                    onTouchStart={() => {
+                      warmDetailsRoute();
+                      warmYouTubeTrailer(movie.primaryTrailer?.youtubeVideoId);
+                    }}
+                    onPointerEnter={() => {
+                      warmDetailsRoute();
+                      warmYouTubeTrailer(movie.primaryTrailer?.youtubeVideoId);
+                    }}
                     className="relative aspect-[2/3] w-[29.5vw] max-w-[138px] shrink-0 overflow-hidden rounded-[8px] bg-[#1e1e22] ring-1 ring-white/[0.06] transition-transform active:scale-[0.97]"
                   >
                     {art ? (
