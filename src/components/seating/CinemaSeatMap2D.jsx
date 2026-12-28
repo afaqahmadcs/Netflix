@@ -1,0 +1,159 @@
+import { useMemo } from 'react';
+import {
+  formatTierName,
+  getSeatKey,
+  getSeatLabel,
+  getSeatVisualState,
+  groupSeatsByRow,
+  seatCanBeSelected,
+} from '../../utils/seating';
+import { cn, formatMoneyMinor } from '../../utils/formatters';
+
+const STATE_STYLES = {
+  available_standard: 'border-[#7c2d31] bg-[#4a1a1c] text-[#f5d8d9] hover:bg-[#692427] hover:border-amber-300/70',
+  available_premium: 'border-[#b45309] bg-[#6c3018] text-[#fde6d2] hover:bg-[#8a3e1f] hover:border-amber-300/80',
+  available_vip: 'border-[#d4af37]/70 bg-[#2b1a18] text-[#f5d77c] hover:bg-[#3f2622] hover:border-[#f59e0b]',
+  selected: 'border-[#fbbf24] bg-[#f59e0b] text-black shadow-[0_0_16px_rgba(245,158,11,0.72)] scale-105',
+  held_me: 'border-primary bg-primary/85 text-white shadow-[0_0_12px_rgba(229,9,20,0.55)]',
+  held_other: 'cursor-not-allowed border-slate-600/50 bg-slate-700/50 text-slate-400',
+  booked: 'cursor-not-allowed border-white/[0.06] bg-[#18181b] text-[#52525b]',
+  disabled: 'cursor-not-allowed border-sky-800/40 bg-sky-950/50 text-sky-400/60',
+};
+
+/**
+ * Interactive 2D Auditorium Seat Map sharing the exact same Supabase inventory,
+ * selection state, multi-currency pricing, and luxury dark visual language as CinemaHall3D.
+ */
+export default function CinemaSeatMap2D({
+  seats = [],
+  hall = {},
+  selectedIds = [],
+  mode = 'showtime',
+  currencyCode = 'PKR',
+  currencyExponent = 0,
+  onToggleSeat,
+}) {
+  const rows = useMemo(() => groupSeatsByRow(seats), [seats]);
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const maxCols = Math.max(...rows.map((r) => r.seats.length), 1);
+  const splitAfter = maxCols >= 8 ? Math.floor(maxCols / 2) - 1 : -1;
+
+  const getSeatPriceText = (seat) => {
+    if (mode === 'preview') {
+      const mod = Number(seat.section_price_modifier_minor ?? 0);
+      if (mod === 0) return 'Base Price';
+      const formatted = formatMoneyMinor(mod, currencyCode, currencyExponent);
+      return formatted === '—' ? '—' : mod > 0 ? `+${formatted}` : formatted;
+    }
+    return formatMoneyMinor(seat.price_minor, currencyCode, currencyExponent);
+  };
+
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center overflow-auto bg-[#0c0a0a] px-4 pb-36 pt-24">
+      {/* Curved Cinema Screen */}
+      <div className="mb-10 w-full max-w-2xl">
+        <div className="mx-auto h-3 w-[88%] rounded-t-[100%] bg-gradient-to-b from-[#f3dec4]/90 to-[#f3dec4]/20 shadow-[0_8px_36px_rgba(243,222,196,0.35)]" />
+        <p className="mt-2 text-center text-[11px] font-bold uppercase tracking-[0.28em] text-[#cbb6a0]/75">
+          {hall?.screen_aspect ? `Screen · ${hall.screen_aspect}` : 'Cinema Screen'}
+        </p>
+      </div>
+
+      {/* Seat Rows */}
+      <div className="flex min-w-fit flex-col gap-2.5">
+        {rows.map((row, rIdx) => {
+          const prevTier = rIdx > 0 ? rows[rIdx - 1].sectionTier : null;
+          const showSectionHeader = rIdx === 0 || prevTier !== row.sectionTier;
+
+          return (
+            <div key={row.key}>
+              {showSectionHeader && (
+                <div className={cn('flex items-center justify-center gap-3 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#a1a1aa]', rIdx === 0 ? 'mb-3' : 'my-3')}>
+                  <span className="h-px w-12 bg-white/10" />
+                  <span>{row.sectionName}</span>
+                  <span className="h-px w-12 bg-white/10" />
+                </div>
+              )}
+
+              <div className="flex items-center justify-center gap-3">
+                <span className="w-5 text-center text-[12px] font-bold text-[#a1a1aa]">
+                  {row.rowLabel}
+                </span>
+
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  {row.seats.map((seat, cIdx) => {
+                    const key = getSeatKey(seat);
+                    const vs = getSeatVisualState(seat, selectedSet, mode);
+                    const selectable = seatCanBeSelected(seat, mode);
+                    const tier = String(seat.section_tier || 'standard').toLowerCase();
+                    const tierKey =
+                      tier === 'vip' || tier === 'gold_class'
+                        ? 'available_vip'
+                        : tier === 'suite' || tier === 'premium'
+                          ? 'available_premium'
+                          : 'available_standard';
+                    const styleKey = vs === 'available' ? tierKey : vs;
+
+                    return (
+                      <div key={key} className={cn('flex items-center', splitAfter >= 0 && cIdx === splitAfter && 'mr-5 sm:mr-8')}>
+                        <button
+                          type="button"
+                          disabled={!selectable}
+                          aria-label={`Seat ${getSeatLabel(seat)}, ${seat.section_name || formatTierName(tier)}, ${getSeatPriceText(seat)}`}
+                          aria-pressed={vs === 'selected'}
+                          title={`Seat ${getSeatLabel(seat)} · ${seat.section_name} (${formatTierName(tier)}) · ${getSeatPriceText(seat)}`}
+                          onClick={() => onToggleSeat?.(seat, key)}
+                          className={cn(
+                            'flex h-8 w-8 items-center justify-center rounded-t-[8px] rounded-b-[4px] border text-[10.5px] font-bold transition-all duration-150 sm:h-9 sm:w-9 sm:text-[11px]',
+                            STATE_STYLES[styleKey]
+                          )}
+                        >
+                          {seat.seat_number}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <span className="w-5 text-center text-[12px] font-bold text-[#a1a1aa]">
+                  {row.rowLabel}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Legend */}
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11.5px] text-[#bcbcc2]">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3.5 w-3.5 rounded-t border border-[#7c2d31] bg-[#4a1a1c]" />
+          Standard
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3.5 w-3.5 rounded-t border border-[#b45309] bg-[#6c3018]" />
+          Premium / Suite
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3.5 w-3.5 rounded-t border border-[#d4af37]/70 bg-[#2b1a18]" />
+          VIP
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3.5 w-3.5 rounded-t border border-[#fbbf24] bg-[#f59e0b]" />
+          Selected
+        </span>
+        {mode === 'showtime' && (
+          <>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3.5 w-3.5 rounded-t border border-slate-600/50 bg-slate-700/50" />
+              Held
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3.5 w-3.5 rounded-t border border-white/10 bg-[#18181b]" />
+              Booked
+            </span>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

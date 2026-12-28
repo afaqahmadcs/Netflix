@@ -8,6 +8,8 @@ import { ROUTES } from './routePaths';
 import HomePage from '../pages/customer/HomePage';
 
 const MoviesPage = lazy(() => import('../pages/customer/MoviesPage'));
+const TheatersPage = lazy(() => import('../pages/customer/TheatersPage'));
+const TheaterDetailsPage = lazy(() => import('../pages/customer/TheaterDetailsPage'));
 const ClipsPage = lazy(() => import('../pages/customer/ClipsPage'));
 const SearchPage = lazy(() => import('../pages/customer/SearchPage'));
 const MyNetflixPage = lazy(() => import('../pages/customer/MyNetflixPage'));
@@ -59,14 +61,19 @@ export default function AppRoutes() {
       {/* Fullscreen Vertical Shorts / Clips Trailer Feed */}
       <Route path={ROUTES.CLIPS} element={<ClipsPage />} />
 
+      {/* Fullscreen Cinematic 3D/2D Interactive Seat Selection (matches cinema ticketing.mp4) */}
+      <Route path={ROUTES.THEATER_HALL_PREVIEW} element={<SeatSelectionPage />} />
+      <Route path={ROUTES.SEAT_SELECTION} element={<SeatSelectionPage />} />
+
       {/* Customer Storefront Shell */}
       <Route element={<CustomerLayout />}>
         <Route path={ROUTES.HOME} element={<HomePage />} />
         <Route path={ROUTES.MOVIES} element={<MoviesPage />} />
+        <Route path={ROUTES.THEATERS} element={<TheatersPage />} />
+        <Route path={ROUTES.THEATER_DETAILS} element={<TheaterDetailsPage />} />
         <Route path={ROUTES.SEARCH} element={<SearchPage />} />
         <Route path={ROUTES.MY_NETFLIX} element={<MyNetflixPage />} />
         <Route path={ROUTES.MOVIE_DETAILS} element={<MovieDetailsPage />} />
-        <Route path={ROUTES.SEAT_SELECTION} element={<SeatSelectionPage />} />
         <Route path={ROUTES.CHECKOUT} element={<CheckoutPage />} />
         <Route path={ROUTES.BOOKING_CONFIRMATION} element={<BookingConfirmationPage />} />
         <Route path={ROUTES.MY_BOOKINGS} element={<MyBookingsPage />} />
