@@ -13,12 +13,15 @@ export default function TitleArtwork({
   src,
   alt,
   variant = 'card', // 'hero' | 'card' | 'banner' | 'thumb'
+  preferPoster = false,
   loading = 'lazy',
   className,
   imgClassName,
   showFallbackTitle = true,
 }) {
-  const movieArtwork = movie?.backdropUrl || movie?.posterUrl || movie?.thumbnailUrl || null;
+  const movieArtwork = preferPoster
+    ? movie?.posterUrl || movie?.backdropUrl || movie?.thumbnailUrl || null
+    : movie?.backdropUrl || movie?.posterUrl || movie?.thumbnailUrl || null;
   const trailerThumb = movie?.primaryTrailer?.thumbnailUrl || null;
   // Prefer true 16:9 YouTube maxresdefault before falling back to hqdefault (avoids 4:3 crop distortion)
   const expandedTrailerThumb = trailerThumb?.includes('/hqdefault.jpg')
@@ -35,6 +38,8 @@ export default function TitleArtwork({
   }, [src, movie?.id, movieArtwork, trailerThumb]);
 
   const activeSrc = candidates[candidateIdx] || null;
+  const isYtHqFallback =
+    preferPoster && typeof activeSrc === 'string' && activeSrc.includes('/hqdefault.jpg');
   const displayTitle = alt || movie?.title || 'Netflix';
   const metaParts = [
     movie?.contentTypeLabel || (movie?.contentType ? formatContentType(movie.contentType) : null),
@@ -50,9 +55,20 @@ export default function TitleArtwork({
         alt={displayTitle}
         loading={loading}
         decoding="async"
+        onLoad={(e) => {
+          // YouTube returns a 120x90 gray 3-dot placeholder JPEG on missing maxresdefault/sddefault
+          if (
+            activeSrc.includes('ytimg.com') &&
+            e.currentTarget.naturalWidth <= 120 &&
+            e.currentTarget.naturalHeight <= 90
+          ) {
+            setCandidateIdx((prev) => prev + 1);
+          }
+        }}
         onError={() => setCandidateIdx((prev) => prev + 1)}
         className={cn(
           'h-full w-full object-cover object-center',
+          isYtHqFallback && 'scale-[1.4]',
           imgClassName,
           className
         )}
