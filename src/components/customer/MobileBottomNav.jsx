@@ -35,7 +35,7 @@ export default function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="fixed bottom-3.5 left-1/2 z-50 flex w-[calc(100%-28px)] max-w-[390px] -translate-x-1/2 items-center justify-around rounded-full border border-white/[0.14] bg-[#1a1a1d]/88 px-2 py-1.5 shadow-[0_14px_40px_rgba(0,0,0,0.88)] backdrop-blur-xl md:hidden"
+      className="fixed bottom-3.5 left-1/2 z-50 flex w-[calc(100%-28px)] max-w-[390px] -translate-x-1/2 items-center justify-around rounded-full border border-white/[0.14] bg-[#1a1a1d]/88 px-2 py-1.5 shadow-[0_14px_40px_rgba(0,0,0,0.88)] backdrop-blur-xl md:hidden print:hidden"
     >
       {tabs.map(({ label, to, icon: Icon }) => {
         const active = to === ROUTES.HOME ? pathname === ROUTES.HOME : pathname.startsWith(to);

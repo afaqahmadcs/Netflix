@@ -14,6 +14,7 @@ import {
   Pencil,
   Search,
   Smile,
+  Ticket,
   User,
   X,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ const PRIMARY_NAV = [
   { label: 'Shows', to: `${ROUTES.MOVIES}?type=web_series` },
   { label: 'Anime', to: `${ROUTES.MOVIES}?type=anime` },
   { label: 'Theaters', to: ROUTES.THEATERS },
+  { label: 'My Bookings', to: ROUTES.MY_BOOKINGS },
   { label: 'My Netflix', to: ROUTES.MY_NETFLIX },
 ];
 
@@ -98,6 +100,7 @@ export default function CustomerLayout() {
   const isNavActive = (to) => {
     if (to === ROUTES.HOME) return pathname === ROUTES.HOME;
     if (to === ROUTES.THEATERS) return pathname === ROUTES.THEATERS || pathname.startsWith('/theaters/');
+    if (to === ROUTES.MY_BOOKINGS) return pathname === ROUTES.MY_BOOKINGS || pathname.startsWith('/bookings/');
     if (to === ROUTES.MY_NETFLIX) return pathname === ROUTES.MY_NETFLIX;
     if (to.includes('?')) {
       const [targetPath, targetQuery] = to.split('?');
@@ -156,7 +159,9 @@ export default function CustomerLayout() {
       ? 'Home'
       : pathname.startsWith(ROUTES.THEATERS)
         ? 'Theaters'
-        : pathname === ROUTES.MY_NETFLIX
+        : pathname.startsWith(ROUTES.MY_BOOKINGS) || pathname.startsWith('/bookings/')
+          ? 'My Bookings'
+          : pathname === ROUTES.MY_NETFLIX
         ? activeProfile?.name || 'My List'
         : pathname === ROUTES.SEARCH
           ? 'Search'
@@ -173,7 +178,7 @@ export default function CustomerLayout() {
       {/* Dynamic Header: hidden on mobile Title Details (Image 3 uses its own pure back bar!) */}
       <header
         className={cn(
-          'sticky top-0 z-50 w-full transition-all duration-300 ease-out',
+          'sticky top-0 z-50 w-full transition-all duration-300 ease-out print:hidden',
           isMobileDetailPage && 'hidden md:block',
           isScrolled
             ? 'border-b border-white/[0.06] bg-[#070B0C]/95 shadow-[0_8px_30px_rgba(0,0,0,0.55)] backdrop-blur-md'
@@ -442,6 +447,14 @@ export default function CustomerLayout() {
                       </>
                     )}
                     <Link
+                      to={ROUTES.MY_BOOKINGS}
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
+                    >
+                      <Ticket size={15} className="text-primary" />
+                      My Bookings
+                    </Link>
+                    <Link
                       to={ROUTES.HELP}
                       onClick={() => setProfileOpen(false)}
                       className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium text-[#e5e5e7] transition-colors hover:bg-white/10 hover:text-white"
@@ -521,12 +534,12 @@ export default function CustomerLayout() {
       </header>
 
       {/* Main Content */}
-      <main className="min-w-0 w-full flex-1 pb-24 md:pb-0">
+      <main className="min-w-0 w-full flex-1 pb-24 md:pb-0 print:pb-0">
         <Outlet />
       </main>
 
       {/* Restrained Netflix-style Footer (zero booking links / zero PKR stamp) */}
-      <footer id="footer" className="mt-auto border-t border-white/[0.06] bg-[#141414] px-[4%] pb-28 pt-14 text-[#808080] md:pb-10">
+      <footer id="footer" className="mt-auto border-t border-white/[0.06] bg-[#141414] px-[4%] pb-28 pt-14 text-[#808080] md:pb-10 print:hidden">
         <div className="mx-auto max-w-[1040px]">
           <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <Logo to={ROUTES.HOME} size="md" variant="footer" />
