@@ -3,14 +3,18 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
+  Calendar,
   Clock,
   CreditCard,
   FlaskConical,
   Loader2,
+  MapPin,
   ShieldCheck,
   Ticket,
 } from 'lucide-react';
 import { Button, EmptyState } from '../../components/common';
+import { TitleArtwork } from '../../components/customer';
+import TheaterCapabilityBadges from '../../components/theaters/TheaterCapabilityBadges';
 import { useEngagement } from '../../context/EngagementContext';
 import {
   buildBookingConfirmationPath,
@@ -22,7 +26,7 @@ import {
   fetchShowtimeContext,
   fetchShowtimeSeatMap,
 } from '../../services/bookingService';
-import { cn } from '../../utils/formatters';
+import { cn, formatMoneyMinor } from '../../utils/formatters';
 import { getSeatKey, summarizeSeatSelection } from '../../utils/seating';
 
 const SIMULATED_METHODS = [
@@ -31,6 +35,25 @@ const SIMULATED_METHODS = [
   { id: 'simulated_jazzcash', label: 'Simulated JazzCash (Demo)' },
   { id: 'simulated_bank', label: 'Simulated Bank Transfer (Demo)' },
 ];
+
+function formatDateTime(iso, tz) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: tz || undefined,
+    }).format(d);
+  } catch {
+    return d.toLocaleString();
+  }
+}
 
 export default function CheckoutPage() {
   const [searchParams] = useSearchParams();
@@ -215,41 +238,91 @@ export default function CheckoutPage() {
         </div>
       </div>
 
-      <div className="space-y-6 rounded-[18px] border border-white/[0.1] bg-[#181818] p-6 sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.08] pb-5">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300">
-              Order Summary
-            </p>
-            <h1 className="mt-1 text-[24px] font-black text-white">
-              {context.movie?.title}
-            </h1>
-            <p className="mt-1 text-[13px] text-[#bcbcc2]">
-              {context.cinema?.name} · {context.hall?.name}
-            </p>
+      <div className="space-y-6 rounded-[20px] border border-white/[0.1] bg-[#161618] p-6 shadow-2xl sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.08] pb-5">
+          <div className="flex min-w-0 items-start gap-4">
+            {context.movie && (
+              <div className="hidden w-[62px] shrink-0 overflow-hidden rounded-lg bg-[#111] ring-1 ring-white/20 sm:block">
+                <div className="aspect-[9/16] w-full">
+                  <TitleArtwork
+                    movie={context.movie}
+                    variant="thumb"
+                    preferPoster
+                    showFallbackTitle={false}
+                  />
+                </div>
+              </div>
+            )}
+            <div className="min-w-0 space-y-1.5">
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300">
+                Booking Details &amp; Checkout
+              </p>
+              <h1 className="text-[22px] font-black text-white sm:text-[25px]">
+                {context.movie?.title}
+              </h1>
+              <p className="flex items-center gap-1.5 text-[13px] text-[#d4d4d8]">
+                <MapPin size={13} className="shrink-0 text-primary" />
+                {context.cinema?.name} · {context.hall?.name}
+              </p>
+              <p className="flex items-center gap-1.5 text-[12.5px] text-[#bcbcc2]">
+                <Calendar size={13} className="shrink-0 text-amber-300" />
+                {formatDateTime(context.startsAt, context.cinema?.timezone)}
+              </p>
+              <TheaterCapabilityBadges
+                projectionFormats={context.projectionFormat ? [context.projectionFormat] : []}
+                audioFormats={context.audioFormat ? [context.audioFormat] : []}
+                experiences={context.experience ? [context.experience] : []}
+                compact
+              />
+            </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/45 bg-primary/15 px-3 py-1 text-[12px] font-bold tabular-nums text-red-100">
+
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-primary/45 bg-primary/15 px-3 py-1 text-[12px] font-bold tabular-nums text-red-100">
             <Clock size={13} />
-            Hold expires in {countdown}
+            Hold expires {countdown}
           </span>
         </div>
 
-        <div className="space-y-2.5 text-[14px]">
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-[#a1a1aa]">Held Seats ({summary.seatCount})</span>
-            <span className="font-bold text-amber-300">{summary.labels.join(', ')}</span>
+        {/* Itemized Per-Seat Receipt */}
+        <div className="rounded-[14px] border border-white/[0.08] bg-black/35 p-4">
+          <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#a1a1aa]">
+            Itemized Seats ({summary.seatCount})
+          </p>
+          <div className="divide-y divide-white/[0.06]">
+            {summary.itemized.map((item) => (
+              <div
+                key={item.key}
+                className="flex items-center justify-between gap-4 py-2 text-[13.5px]"
+              >
+                <span className="text-[#e5e5e7]">
+                  <strong className="text-amber-300">Seat {item.label}</strong> ·{' '}
+                  {item.sectionName}{' '}
+                  <span className="text-[11.5px] text-[#8e8e93]">({item.tierLabel})</span>
+                </span>
+                <span className="font-semibold tabular-nums text-white">
+                  {item.formattedPrice}
+                </span>
+              </div>
+            ))}
           </div>
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-[#a1a1aa]">Currency</span>
-            <span className="font-semibold text-white">{context.currencyCode}</span>
-          </div>
-          <div className="flex items-center justify-between gap-4 border-t border-white/[0.08] pt-3 text-[16px]">
-            <span className="font-bold text-white">Total (Simulated)</span>
-            <span className="font-black tabular-nums text-white">{summary.formattedTotal}</span>
+
+          <div className="mt-2 space-y-1.5 border-t border-white/[0.08] pt-3 text-[13px]">
+            <div className="flex items-center justify-between text-[#a1a1aa]">
+              <span>Service Fee</span>
+              <span className="tabular-nums text-[#e5e5e7]">
+                {formatMoneyMinor(0, context.currencyCode, context.currencyExponent)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-[16px]">
+              <span className="font-bold text-white">Total ({context.currencyCode})</span>
+              <span className="font-black tabular-nums text-amber-300">
+                {summary.formattedTotal}
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="space-y-2.5 pt-2">
+        <div className="space-y-2.5">
           <p className="text-[12px] font-bold uppercase tracking-wider text-[#a1a1aa]">
             Simulated Payment Method
           </p>
