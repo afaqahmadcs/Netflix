@@ -97,9 +97,39 @@ export function groupSeatsByRow(seats = []) {
 }
 
 /**
+ * Format an integer minor-unit seat price concisely for tight 2D seat tiles
+ * (e.g., 1500 PKR -> "1.5k", 1950 USD -> "$19.5", 18000 KRW -> "18k").
+ * Uses exact currency rules without ever inventing prices.
+ */
+export function formatSeatPriceCompact(amountMinor, currencyCode = 'PKR', exponent = 0) {
+  const num = Number(amountMinor);
+  if (amountMinor === null || amountMinor === undefined || !Number.isSafeInteger(num)) {
+    return '—';
+  }
+  if (num === 0) return 'Base';
+  const code = String(currencyCode || 'PKR').trim().toUpperCase();
+  const exp = exponent === 0 || exponent === 2 ? exponent : code === 'PKR' || code === 'KRW' || code === 'JPY' ? 0 : 2;
+  const major = num / 10 ** exp;
+
+  if (Math.abs(major) >= 1000 && Number.isInteger(major)) {
+    const k = major / 1000;
+    return `${Number.isInteger(k) ? k : k.toFixed(1)}k`;
+  }
+  if (exp === 2) {
+    return num % 100 === 0
+      ? String(Math.round(major))
+      : num % 10 === 0
+        ? major.toFixed(1)
+        : major.toFixed(2);
+  }
+  return String(Math.round(major));
+}
+
+/**
  * Summarize currently selected seats and compute truthful multi-currency totals.
  * In `showtime` mode, uses server `price_minor` directly.
- * In `preview` mode, uses real `section_price_modifier_minor` (never invents a base price!).
+ * In `preview` mode, uses real `section_price_modifier_minor + seat_price_modifier_minor`
+ * (never invents a base price!).
  */
 export function summarizeSeatSelection(
   seats = [],
@@ -121,11 +151,12 @@ export function summarizeSeatSelection(
   let totalMinor = 0;
   let hasValidPrice = true;
   const bySection = new Map();
+  const itemized = [];
 
   for (const seat of selectedSeats) {
     const rawMinor =
       mode === 'preview'
-        ? seat.section_price_modifier_minor ?? 0
+        ? (Number(seat.section_price_modifier_minor ?? 0) + Number(seat.seat_price_modifier_minor ?? 0))
         : seat.price_minor;
 
     const num = Number(rawMinor);
@@ -147,12 +178,28 @@ export function summarizeSeatSelection(
       });
     }
     bySection.get(secKey).count += 1;
+
+    itemized.push({
+      key: getSeatKey(seat),
+      label: getSeatLabel(seat),
+      sectionName: secName,
+      tier: seat.section_tier || 'standard',
+      tierLabel: formatTierName(seat.section_tier),
+      amountMinor: Number.isSafeInteger(num) ? num : null,
+      formattedPrice:
+        mode === 'preview' && num === 0
+          ? 'Base Price'
+          : mode === 'preview' && num > 0
+            ? `+${formatMoneyMinor(num, currencyCode, currencyExponent)}`
+            : formatMoneyMinor(num, currencyCode, currencyExponent),
+    });
   }
 
   return {
     selectedSeats,
     seatCount: selectedSeats.length,
     labels: selectedSeats.map(getSeatLabel),
+    itemized,
     totalMinor: hasValidPrice ? totalMinor : null,
     formattedTotal: hasValidPrice
       ? formatMoneyMinor(totalMinor, currencyCode, currencyExponent)

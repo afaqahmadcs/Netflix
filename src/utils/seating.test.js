@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeHallGeometry,
+  formatSeatPriceCompact,
   getSeatVisualState,
   groupSeatsByRow,
   seatCanBeSelected,
@@ -49,6 +50,15 @@ test('computes multi-currency totals truthfully in showtime & preview modes', ()
   const previewSum = summarizeSeatSelection(MOCK_SEATS, ['s1', 's4'], 'USD', 2, 'preview');
   assert.equal(previewSum.totalMinor, 1000);
   assert.equal(previewSum.formattedTotal, '$10.00');
+});
+
+test('formats compact seat tile prices safely across currencies', () => {
+  assert.equal(formatSeatPriceCompact(1500, 'PKR', 0), '1.5k');
+  assert.equal(formatSeatPriceCompact(18000, 'KRW', 0), '18k');
+  assert.equal(formatSeatPriceCompact(1950, 'USD', 2), '19.5');
+  assert.equal(formatSeatPriceCompact(1450, 'GBP', 2), '14.5');
+  assert.equal(formatSeatPriceCompact(0, 'PKR', 0), 'Base');
+  assert.equal(formatSeatPriceCompact(null, 'PKR', 0), '—');
 });
 
 test('computes ascending 3D auditorium geometry facing screen at -Z', () => {
