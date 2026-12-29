@@ -9,9 +9,11 @@ import {
   Plus,
   Share2,
   ThumbsUp,
+  Ticket,
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import MovieShowtimesSection from '../theaters/MovieShowtimesSection';
 import { useEngagement } from '../../context/EngagementContext';
 import { useActivePreview, usePreviewSound } from '../../hooks/usePreviewSound';
 import { buildMovieDetailsPath } from '../../routes/routePaths';
@@ -117,6 +119,7 @@ export default function MobileDetailsView({ title, related = [] }) {
 
   const tabs = [
     ...(title.castProfiles?.length ? [{ id: 'cast', label: 'Cast' }] : []),
+    { id: 'theaters', label: 'Theaters & Tickets' },
     { id: 'trailers', label: 'Trailers & More' },
     { id: 'more', label: 'More Like This' },
   ];
@@ -265,6 +268,18 @@ export default function MobileDetailsView({ title, related = [] }) {
               Watch on YouTube
             </a>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('theaters');
+              document.getElementById('mobile-theaters-panel')?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[6px] bg-amber-500 text-[14.5px] font-bold text-black transition active:scale-[0.98]"
+          >
+            <Ticket size={17} />
+            Book Tickets
+          </button>
         </div>
 
         {title.synopsis && (
@@ -378,9 +393,13 @@ export default function MobileDetailsView({ title, related = [] }) {
           })}
         </div>
 
-        <div className="px-3.5 pb-6 pt-2">
+        <div id="mobile-theaters-panel" className="px-3.5 pb-6 pt-2">
           {activeTab === 'cast' && title.castProfiles?.length > 0 && (
             <CastRow cast={title.castProfiles} title="" compact />
+          )}
+
+          {activeTab === 'theaters' && (
+            <MovieShowtimesSection movie={title} compact />
           )}
 
           {activeTab === 'trailers' && (

@@ -9,6 +9,7 @@ import {
   Play,
   Plus,
   ThumbsUp,
+  Ticket,
   Volume2,
   VolumeX,
   X,
@@ -315,6 +316,15 @@ export default function MovieQuickViewModal({ movie, onClose, onSelectMovie }) {
                       No trailer yet
                     </span>
                   )}
+
+                  <Link
+                    to={`${buildMovieDetailsPath(currentMovie.slug)}#showtimes`}
+                    onClick={onClose}
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-[6px] bg-amber-500 px-4 text-[13.5px] font-bold text-black transition-colors hover:bg-amber-400"
+                  >
+                    <Ticket size={16} />
+                    Book Tickets
+                  </Link>
 
                   <button
                     type="button"

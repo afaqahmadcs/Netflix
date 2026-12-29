@@ -15,8 +15,10 @@ import {
   Plus,
   RefreshCw,
   ThumbsUp,
+  Ticket,
 } from 'lucide-react';
 import { Badge, Button, EmptyState } from '../../components/common';
+import MovieShowtimesSection from '../../components/theaters/MovieShowtimesSection';
 import {
   CastRow,
   HeroSkeleton,
@@ -243,18 +245,26 @@ export default function MovieDetailsPage() {
                 </p>
               )}
 
-              {/* Pill CTAs + Circular My List & Like (Zero booking buttons) */}
+              {/* Netflix-standard Pill CTAs + Circular My List & Like */}
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 {hasTrailer && (
                   <button
                     type="button"
                     onClick={() => handlePlay(activeTrailer)}
-                    className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-7 text-[15px] font-bold text-[#141414] shadow-lg transition-colors hover:bg-white/85"
+                    className="inline-flex h-11 items-center gap-2 rounded-md bg-white px-7 text-[15px] font-bold text-[#141414] shadow-lg transition-colors hover:bg-white/85"
                   >
                     <Play size={18} fill="currentColor" />
                     Watch Trailer
                   </button>
                 )}
+
+                <a
+                  href="#showtimes"
+                  className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-6 text-[14.5px] font-bold text-white shadow-lg transition-colors hover:bg-[#c11119]"
+                >
+                  <Ticket size={17} />
+                  Book Tickets
+                </a>
 
                 <button
                   type="button"
@@ -333,10 +343,9 @@ export default function MovieDetailsPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:max-w-4xl">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:max-w-5xl">
                 {trailers.map((t) => {
                   const isSelected = activeTrailer?.id === t.id;
-                  const statusMeta = EMBED_STATUS_META[t.embedStatus] || EMBED_STATUS_META.unverified;
                   return (
                     <button
                       key={t.id}
@@ -346,8 +355,8 @@ export default function MovieDetailsPage() {
                     >
                       <div
                         className={cn(
-                          'relative aspect-video w-full overflow-hidden rounded-[10px] bg-[#181818] ring-1 transition-all',
-                          isSelected ? 'ring-2 ring-primary' : 'ring-white/10 group-hover/tr:ring-white/40'
+                          'relative aspect-video w-full overflow-hidden rounded-lg bg-[#181818] ring-1 transition-all',
+                          isSelected ? 'ring-2 ring-white' : 'ring-white/10 group-hover/tr:ring-white/45'
                         )}
                       >
                         <TitleArtwork
@@ -356,20 +365,24 @@ export default function MovieDetailsPage() {
                           alt={t.title}
                           variant="thumb"
                         />
-                        <div className="absolute inset-0 flex items-center justify-center bg-black/30">
-                          <span className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/80 bg-black/50 text-white">
-                            <Play size={16} fill="currentColor" />
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition-colors group-hover/tr:bg-black/45">
+                          <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/85 bg-black/55 text-white transition-transform group-hover/tr:scale-110">
+                            <Play size={17} fill="currentColor" />
                           </span>
                         </div>
                       </div>
-                      <div className="space-y-1">
-                        <p className="line-clamp-2 text-[13.5px] font-semibold text-white">{t.title}</p>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] text-[#a1a1aa]">
-                            {formatTrailerType(t.trailerType)}
-                          </span>
-                          <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
-                        </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="line-clamp-1 text-[13.5px] font-semibold text-[#ececef]">
+                          {t.title}
+                        </p>
+                        <a
+                          href="#showtimes"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex shrink-0 items-center gap-1 rounded bg-white/[0.08] px-2 py-0.5 text-[11px] font-semibold text-white transition-colors hover:bg-primary"
+                        >
+                          <Ticket size={10} />
+                          Tickets
+                        </a>
                       </div>
                     </button>
                   );
@@ -385,6 +398,9 @@ export default function MovieDetailsPage() {
             />
           )}
         </section>
+
+        {/* Real Theater Showtimes & Ticket Booking */}
+        <MovieShowtimesSection movie={title} />
 
         {/* Series / Movie Cast Portraits (real TMDB headshots) */}
         {title.castProfiles?.length > 0 && (
