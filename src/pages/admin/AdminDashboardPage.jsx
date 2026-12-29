@@ -4,11 +4,15 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowUpRight,
+  Building2,
+  Calendar,
   Clapperboard,
   Clock,
   Film,
+  Globe,
   Pencil,
   RefreshCw,
+  Sparkles,
   Tag,
   Users,
 } from 'lucide-react';
@@ -18,7 +22,12 @@ import {
   fetchAdminTrailerHistory,
   fetchEmbedStatusBreakdown,
 } from '../../services/adminService';
-import { ROUTES, buildAdminMovieEditPath } from '../../routes/routePaths';
+import { fetchActiveVenues, fetchUpcomingEvents } from '../../services/venueService';
+import {
+  ROUTES,
+  buildAdminMovieEditPath,
+  buildTheaterDetailsPath,
+} from '../../routes/routePaths';
 import { cn } from '../../utils/formatters';
 
 const TYPE_META = {
@@ -36,9 +45,17 @@ function DonutChart({ segments = [], total = 0 }) {
   let offset = 0;
 
   return (
-    <div className="relative flex h-[156px] w-[156px] shrink-0 items-center justify-center">
-      <svg viewBox="0 0 144 144" className="h-full w-full -rotate-90">
-        <circle cx="72" cy="72" r={radius} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="16" />
+    <div className="relative flex h-[168px] w-[168px] shrink-0 items-center justify-center">
+      <div className="pointer-events-none absolute inset-4 rounded-full bg-primary/10 blur-xl" />
+      <svg viewBox="0 0 144 144" className="relative h-full w-full -rotate-90">
+        <circle
+          cx="72"
+          cy="72"
+          r={radius}
+          fill="none"
+          stroke="rgba(255,255,255,0.06)"
+          strokeWidth="15"
+        />
         {total > 0 &&
           segments.map((seg) => {
             const pct = seg.value / total;
@@ -53,7 +70,7 @@ function DonutChart({ segments = [], total = 0 }) {
                 r={radius}
                 fill="none"
                 stroke={seg.color}
-                strokeWidth="16"
+                strokeWidth="15"
                 strokeDasharray={`${dash} ${circumference - dash}`}
                 strokeDashoffset={-currentOffset}
                 strokeLinecap="butt"
@@ -62,8 +79,10 @@ function DonutChart({ segments = [], total = 0 }) {
           })}
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-[28px] font-black leading-none tabular-nums text-white">{total}</span>
-        <span className="mt-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#9ca3af]">
+        <span className="font-display text-[30px] font-black leading-none tabular-nums text-white">
+          {total}
+        </span>
+        <span className="mt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#9ca3af]">
           Titles
         </span>
       </div>
@@ -76,17 +95,21 @@ export default function AdminDashboardPage() {
   const [embedStats, setEmbedStats] = useState(null);
   const [publishedTitles, setPublishedTitles] = useState([]);
   const [recentViews, setRecentViews] = useState([]);
+  const [venues, setVenues] = useState([]);
+  const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError('');
-    const [mRes, eRes, tRes, hRes] = await Promise.all([
+    const [mRes, eRes, tRes, hRes, vRes, evRes] = await Promise.all([
       fetchAdminDashboardMetrics(),
       fetchEmbedStatusBreakdown(),
       fetchAdminTitles({ status: 'published', limit: 6 }),
       fetchAdminTrailerHistory({ limit: 6 }),
+      fetchActiveVenues().catch(() => []),
+      fetchUpcomingEvents(10).catch(() => []),
     ]);
 
     if (mRes.error) {
@@ -97,6 +120,8 @@ export default function AdminDashboardPage() {
     if (eRes.data) setEmbedStats(eRes.data);
     if (tRes.data) setPublishedTitles(tRes.data);
     if (hRes.data) setRecentViews(hRes.data);
+    setVenues(Array.isArray(vRes) ? vRes : []);
+    setEvents(Array.isArray(evRes) ? evRes : []);
     setLoading(false);
   }, []);
 
@@ -119,6 +144,31 @@ export default function AdminDashboardPage() {
 
   const typeTotal = typeSegments.reduce((sum, s) => sum + s.value, 0);
 
+  const venuesByCountry = useMemo(() => {
+    const map = new Map();
+    for (const v of venues) {
+      const code = v.country?.isoCode || 'INTL';
+      const name = v.country?.name || 'Global';
+      if (!map.has(code)) {
+        map.set(code, { code, name, venues: 0, halls: 0, seats: 0, sampleSlug: v.slug });
+      }
+      const entry = map.get(code);
+      entry.venues += 1;
+      entry.halls += v.hallCount || 0;
+      entry.seats += v.totalCapacity || 0;
+    }
+    return [...map.values()].sort((a, b) => b.seats - a.seats);
+  }, [venues]);
+
+  const totalSeats = useMemo(
+    () => venues.reduce((sum, v) => sum + (v.totalCapacity || 0), 0),
+    [venues]
+  );
+  const totalHalls = useMemo(
+    () => venues.reduce((sum, v) => sum + (v.hallCount || 0), 0),
+    [venues]
+  );
+
   const healthItems = useMemo(() => {
     if (!embedStats) return [];
     return [
@@ -138,15 +188,15 @@ export default function AdminDashboardPage() {
   if (loading) {
     return (
       <div className="space-y-6 p-4 pb-16 sm:p-6 lg:p-8">
-        <div className="h-14 w-64 animate-pulse rounded-xl bg-white/[0.05]" />
+        <div className="h-36 w-full animate-pulse rounded-[22px] bg-white/[0.05]" />
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="h-28 animate-pulse rounded-2xl bg-white/[0.05]" />
           ))}
         </div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="h-64 animate-pulse rounded-2xl bg-white/[0.05]" />
-          <div className="h-64 animate-pulse rounded-2xl bg-white/[0.05]" />
+          <div className="h-72 animate-pulse rounded-2xl bg-white/[0.05]" />
+          <div className="h-72 animate-pulse rounded-2xl bg-white/[0.05]" />
         </div>
       </div>
     );
@@ -178,6 +228,7 @@ export default function AdminDashboardPage() {
       value: metrics?.published_movies ?? 0,
       hint: `${metrics?.total_genres ?? 0} genres · ${metrics?.total_industries ?? 0} industries`,
       icon: Film,
+      glow: 'from-[#E50914]/20 to-transparent',
       accent: 'text-[#E50914] bg-[#E50914]/15',
       to: ROUTES.ADMIN_MOVIES,
     },
@@ -186,22 +237,25 @@ export default function AdminDashboardPage() {
       value: embedStats?.active ?? 0,
       hint: `${metrics?.total_trailers ?? 0} total YouTube links`,
       icon: Clapperboard,
+      glow: 'from-emerald-500/20 to-transparent',
       accent: 'text-emerald-400 bg-emerald-500/15',
       to: ROUTES.ADMIN_TRAILERS,
     },
     {
-      label: 'Needs Review',
-      value: (embedStats?.unverified ?? 0) + (embedStats?.restricted ?? 0) + (embedStats?.unavailable ?? 0),
-      hint: `${embedStats?.unverified ?? 0} unverified embeds`,
-      icon: AlertTriangle,
-      accent: 'text-amber-400 bg-amber-500/15',
-      to: ROUTES.ADMIN_TRAILERS,
+      label: 'Global Venues',
+      value: venues.length,
+      hint: `${totalHalls} halls · ${totalSeats.toLocaleString()} seats`,
+      icon: Building2,
+      glow: 'from-amber-500/20 to-transparent',
+      accent: 'text-amber-300 bg-amber-500/15',
+      to: ROUTES.THEATERS,
     },
     {
       label: 'Registered Users',
       value: metrics?.total_customers ?? 0,
-      hint: `${metrics?.pending_reviews ?? 0} pending reviews`,
+      hint: `${events.length} live events · ${metrics?.pending_reviews ?? 0} reviews`,
       icon: Users,
+      glow: 'from-sky-500/20 to-transparent',
       accent: 'text-sky-400 bg-sky-500/15',
       to: ROUTES.ADMIN_CUSTOMERS,
     },
@@ -209,50 +263,74 @@ export default function AdminDashboardPage() {
 
   const quickActions = [
     { label: 'Manage Titles', sub: 'Edit & publish', to: ROUTES.ADMIN_MOVIES, icon: Film },
-    { label: 'Audit Trailers', sub: 'Check embeds', to: ROUTES.ADMIN_TRAILERS, icon: Clapperboard },
-    { label: 'Genres & OTT', sub: 'Edit categories', to: ROUTES.ADMIN_TAXONOMY, icon: Tag },
+    { label: 'Audit Trailers', sub: 'Embed health', to: ROUTES.ADMIN_TRAILERS, icon: Clapperboard },
+    { label: 'Global Theaters', sub: '3D auditoriums', to: ROUTES.THEATERS, icon: Globe },
+    { label: 'Live Events', sub: 'Premieres hub', to: `${ROUTES.THEATERS}#events`, icon: Calendar },
+    { label: 'Genres & OTT', sub: 'Taxonomies', to: ROUTES.ADMIN_TAXONOMY, icon: Tag },
     { label: 'Manage Users', sub: 'Roles & status', to: ROUTES.ADMIN_CUSTOMERS, icon: Users },
   ];
 
   return (
     <div className="space-y-6 p-4 pb-16 sm:p-6 lg:p-8">
-      {/* Clean Minimal Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[12px] font-medium text-[#9ca3af]">{todayLabel}</p>
-          <h1 className="mt-0.5 text-[28px] font-bold tracking-tight text-white sm:text-[32px]">
-            Overview
-          </h1>
+      {/* Luxury Command Center Hero */}
+      <div className="relative overflow-hidden rounded-[22px] border border-white/[0.09] bg-gradient-to-br from-[#2b0c12] via-[#131317] to-[#0e1015] p-6 shadow-[0_24px_64px_rgba(0,0,0,0.55)] sm:p-8">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-amber-500/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-16 left-12 h-52 w-52 rounded-full bg-[#E50914]/15 blur-3xl" />
+
+        <div className="relative flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
+              <Sparkles size={12} />
+              {todayLabel}
+            </p>
+            <h1 className="mt-1 font-display text-[28px] font-black tracking-tight text-white sm:text-[36px]">
+              Studio Command Center
+            </h1>
+            <p className="mt-1 max-w-xl text-[13.5px] text-[#c4c4ca]">
+              Live snapshot of your streaming catalog, YouTube trailer health, global 3D cinema
+              network, and upcoming live events.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={ROUTES.THEATERS}
+              className="inline-flex h-9 items-center gap-2 rounded-full border border-amber-400/35 bg-amber-500/15 px-4 text-[12.5px] font-bold text-amber-200 transition hover:bg-amber-500/25"
+            >
+              <Globe size={13} />
+              View Theaters
+            </Link>
+            <button
+              type="button"
+              onClick={loadAll}
+              className="inline-flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 text-[12.5px] font-semibold text-white backdrop-blur-md transition hover:bg-white/[0.12]"
+            >
+              <RefreshCw size={13} />
+              Refresh
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={loadAll}
-          className="inline-flex h-9 items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-4 text-[13px] font-medium text-[#e5e5e7] transition-colors hover:bg-white/[0.1] hover:text-white"
-        >
-          <RefreshCw size={14} />
-          Refresh
-        </button>
       </div>
 
-      {/* Sleek 4-Column KPI Strip */}
+      {/* 4-Column Gradient KPI Strip */}
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4 lg:gap-4">
-        {kpis.map(({ label, value, hint, icon: Icon, accent, to }) => (
+        {kpis.map(({ label, value, hint, icon: Icon, glow, accent, to }) => (
           <Link
             key={label}
             to={to}
-            className="group relative flex flex-col justify-between rounded-2xl border border-white/[0.07] bg-[#111316] p-4 transition-all duration-200 hover:border-white/20 hover:bg-[#15181c] sm:p-5"
+            className="group relative overflow-hidden rounded-[18px] border border-white/[0.08] bg-[#111316] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-white/25 hover:bg-[#15181d] sm:p-5"
           >
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-[12.5px] font-medium text-[#9ca3af]">{label}</span>
+            <div className={cn('pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b opacity-60', glow)} />
+            <div className="relative flex items-start justify-between gap-2">
+              <span className="text-[12px] font-semibold text-[#a1a1aa]">{label}</span>
               <span className={cn('inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', accent)}>
                 <Icon size={16} />
               </span>
             </div>
-            <div className="mt-3">
-              <p className="text-[30px] font-bold leading-none tracking-tight tabular-nums text-white sm:text-[34px]">
+            <div className="relative mt-3">
+              <p className="font-display text-[32px] font-black leading-none tracking-tight tabular-nums text-white sm:text-[36px]">
                 {value}
               </p>
-              <p className="mt-2 flex items-center justify-between gap-2 text-[11.5px] text-[#71717a]">
+              <p className="mt-2 flex items-center justify-between gap-2 text-[11.5px] text-[#8e8e93]">
                 <span className="truncate">{hint}</span>
                 <ArrowUpRight size={13} className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
               </p>
@@ -261,14 +339,14 @@ export default function AdminDashboardPage() {
         ))}
       </div>
 
-      {/* Visual Analytics Row: Donut Breakdown + Trailer Health & Quick Actions */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      {/* Bento Analytics Row: Donut Breakdown + Global Cinema Network */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         {/* Catalog Breakdown Donut */}
-        <section className="rounded-2xl border border-white/[0.07] bg-[#111316] p-5 sm:p-6">
+        <section className="rounded-[20px] border border-white/[0.08] bg-[#111316] p-5 sm:p-6">
           <div className="mb-5 flex items-center justify-between">
             <div>
-              <h2 className="text-[16px] font-bold text-white">Catalog Breakdown</h2>
-              <p className="text-[12px] text-[#71717a]">All titles grouped by content type</p>
+              <h2 className="text-[16.5px] font-bold text-white">Catalog Breakdown</h2>
+              <p className="text-[12px] text-[#71717a]">Movies, series, anime, shows &amp; docs</p>
             </div>
             <Link to={ROUTES.ADMIN_MOVIES} className="text-[12px] font-semibold text-[#7dd3fc] hover:underline">
               View all
@@ -277,21 +355,29 @@ export default function AdminDashboardPage() {
 
           <div className="flex flex-col items-center gap-6 sm:flex-row">
             <DonutChart segments={typeSegments} total={typeTotal} />
-            <div className="w-full flex-1 space-y-2.5">
+            <div className="w-full flex-1 space-y-3">
               {typeSegments.map((seg) => {
                 const pct = typeTotal > 0 ? Math.round((seg.value / typeTotal) * 100) : 0;
                 return (
-                  <div key={seg.key} className="flex items-center justify-between gap-3 text-[13px]">
-                    <span className="flex items-center gap-2.5 text-[#d4d4d8]">
-                      <span
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: seg.color }}
+                  <div key={seg.key} className="space-y-1">
+                    <div className="flex items-center justify-between text-[12.5px]">
+                      <span className="flex items-center gap-2 text-[#e5e5e7]">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: seg.color }}
+                        />
+                        {seg.label}
+                      </span>
+                      <span className="tabular-nums text-[#a1a1aa]">
+                        <strong className="font-bold text-white">{seg.value}</strong> · {pct}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                      <div
+                        className="h-full rounded-full"
+                        style={{ width: `${pct}%`, backgroundColor: seg.color }}
                       />
-                      {seg.label}
-                    </span>
-                    <span className="tabular-nums text-[#a1a1aa]">
-                      <strong className="font-semibold text-white">{seg.value}</strong> · {pct}%
-                    </span>
+                    </div>
                   </div>
                 );
               })}
@@ -299,58 +385,125 @@ export default function AdminDashboardPage() {
           </div>
         </section>
 
-        {/* Trailer Health Stacked Bar + Quick Shortcuts */}
-        <section className="flex flex-col justify-between gap-6 rounded-2xl border border-white/[0.07] bg-[#111316] p-5 sm:p-6">
-          <div>
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-[16px] font-bold text-white">Trailer Health</h2>
-                <p className="text-[12px] text-[#71717a]">
-                  {embedStats?.total ?? 0} total YouTube trailer links
-                </p>
-              </div>
-              <Link to={ROUTES.ADMIN_TRAILERS} className="text-[12px] font-semibold text-[#7dd3fc] hover:underline">
-                Audit queue
-              </Link>
+        {/* Global Cinema Network by Country */}
+        <section className="rounded-[20px] border border-white/[0.08] bg-[#111316] p-5 sm:p-6">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-[16.5px] font-bold text-white">Global Cinema Network</h2>
+              <p className="text-[12px] text-[#71717a]">
+                {venues.length} active venues · {venuesByCountry.length} countries
+              </p>
             </div>
-
-            {/* Stacked Progress Bar */}
-            <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/[0.07]">
-              {(embedStats?.total || 0) > 0 &&
-                healthItems.map((h) => {
-                  const pct = (h.value / embedStats.total) * 100;
-                  if (pct <= 0) return null;
-                  return (
-                    <div
-                      key={h.key}
-                      style={{ width: `${pct}%`, backgroundColor: h.color }}
-                      title={`${h.label}: ${h.value}`}
-                    />
-                  );
-                })}
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {healthItems.map((h) => (
-                <div key={h.key} className="rounded-xl bg-white/[0.03] px-3 py-2.5">
-                  <p className="text-[11px] font-medium text-[#9ca3af]">{h.label}</p>
-                  <p className={cn('mt-0.5 text-[18px] font-bold tabular-nums', h.text)}>{h.value}</p>
-                </div>
-              ))}
-            </div>
+            <Link to={ROUTES.THEATERS} className="text-[12px] font-semibold text-amber-300 hover:underline">
+              Open directory
+            </Link>
           </div>
 
-          {/* 4 Sleek Quick Action Tiles */}
+          {venuesByCountry.length === 0 ? (
+            <p className="py-10 text-center text-[13px] text-[#71717a]">
+              No active cinemas found in Supabase.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {venuesByCountry.map((c) => {
+                const sharePct = totalSeats > 0 ? Math.round((c.seats / totalSeats) * 100) : 0;
+                return (
+                  <Link
+                    key={c.code}
+                    to={buildTheaterDetailsPath(c.sampleSlug)}
+                    className="group rounded-xl border border-white/[0.06] bg-white/[0.025] p-3.5 transition-colors hover:border-amber-400/35 hover:bg-amber-500/[0.06]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 text-[13px] font-bold text-white">
+                        <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-amber-200">
+                          {c.code}
+                        </span>
+                        {c.name}
+                      </span>
+                      <ArrowUpRight size={13} className="text-[#71717a] group-hover:text-amber-200" />
+                    </div>
+                    <p className="mt-1.5 text-[11.5px] tabular-nums text-[#a1a1aa]">
+                      {c.venues} {c.venues === 1 ? 'venue' : 'venues'} · {c.halls} halls ·{' '}
+                      <strong className="text-[#e5e5e7]">{c.seats}</strong> seats
+                    </p>
+                    <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                      <div
+                        className="h-full rounded-full bg-amber-400"
+                        style={{ width: `${Math.max(8, sharePct)}%` }}
+                      />
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Trailer Health + 6 Quick Command Shortcuts */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.15fr_1fr]">
+        <section className="rounded-[20px] border border-white/[0.08] bg-[#111316] p-5 sm:p-6">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-[16.5px] font-bold text-white">Trailer Health</h2>
+              <p className="text-[12px] text-[#71717a]">
+                {embedStats?.total ?? 0} total YouTube trailer links
+              </p>
+            </div>
+            <Link to={ROUTES.ADMIN_TRAILERS} className="text-[12px] font-semibold text-[#7dd3fc] hover:underline">
+              Audit queue
+            </Link>
+          </div>
+
+          <div className="flex h-3.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+            {(embedStats?.total || 0) > 0 &&
+              healthItems.map((h) => {
+                const pct = (h.value / embedStats.total) * 100;
+                if (pct <= 0) return null;
+                return (
+                  <div
+                    key={h.key}
+                    style={{ width: `${pct}%`, backgroundColor: h.color }}
+                    title={`${h.label}: ${h.value}`}
+                  />
+                );
+              })}
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {healthItems.map((h) => (
+              <div key={h.key} className="rounded-xl border border-white/[0.05] bg-white/[0.025] px-3 py-2.5">
+                <p className="text-[11px] font-medium text-[#9ca3af]">{h.label}</p>
+                <p className={cn('mt-0.5 text-[20px] font-black tabular-nums', h.text)}>{h.value}</p>
+              </div>
+            ))}
+          </div>
+
+          {(embedStats?.unverified || 0) + (embedStats?.unavailable || 0) > 0 && (
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-400/20 bg-amber-500/[0.07] px-3.5 py-2.5 text-[12px] text-amber-100/90">
+              <AlertTriangle size={14} className="shrink-0 text-amber-300" />
+              <span>
+                <strong>{(embedStats?.unverified || 0) + (embedStats?.unavailable || 0)}</strong>{' '}
+                trailer(s) need embed verification before production launch.
+              </span>
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-[20px] border border-white/[0.08] bg-[#111316] p-5 sm:p-6">
+          <h2 className="mb-4 text-[16.5px] font-bold text-white">Quick Commands</h2>
           <div className="grid grid-cols-2 gap-2.5">
             {quickActions.map(({ label, sub, to, icon: Icon }) => (
               <Link
                 key={label}
                 to={to}
-                className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3.5 py-2.5 transition-colors hover:border-white/20 hover:bg-white/[0.07]"
+                className="group flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3 transition-all hover:border-white/20 hover:bg-white/[0.07]"
               >
-                <Icon size={16} className="shrink-0 text-[#E50914]" />
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E50914]/15 text-[#E50914] transition-transform group-hover:scale-105">
+                  <Icon size={15} />
+                </span>
                 <div className="min-w-0">
-                  <p className="truncate text-[12.5px] font-semibold text-white">{label}</p>
+                  <p className="truncate text-[12.5px] font-bold text-white">{label}</p>
                   <p className="truncate text-[11px] text-[#71717a]">{sub}</p>
                 </div>
               </Link>
@@ -359,13 +512,12 @@ export default function AdminDashboardPage() {
         </section>
       </div>
 
-      {/* Bottom Row: Live Published Titles & Recent Viewer Activity */}
+      {/* Bottom Row: Live Titles & Recent Viewer Activity */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.3fr_1fr]">
-        {/* Live Catalog Preview (ONLY Published titles) */}
-        <section className="rounded-2xl border border-white/[0.07] bg-[#111316] p-5 sm:p-6">
+        <section className="rounded-[20px] border border-white/[0.08] bg-[#111316] p-5 sm:p-6">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-[16px] font-bold text-white">Live Titles</h2>
+              <h2 className="text-[16.5px] font-bold text-white">Live Titles</h2>
               <p className="text-[12px] text-[#71717a]">Recently updated published titles</p>
             </div>
             <Link to={ROUTES.ADMIN_MOVIES} className="text-[12px] font-semibold text-[#7dd3fc] hover:underline">
@@ -420,10 +572,9 @@ export default function AdminDashboardPage() {
           </div>
         </section>
 
-        {/* Recent Trailer Views */}
-        <section className="rounded-2xl border border-white/[0.07] bg-[#111316] p-5 sm:p-6">
+        <section className="rounded-[20px] border border-white/[0.08] bg-[#111316] p-5 sm:p-6">
           <div className="mb-4">
-            <h2 className="text-[16px] font-bold text-white">Recent Trailer Views</h2>
+            <h2 className="text-[16.5px] font-bold text-white">Recent Trailer Views</h2>
             <p className="text-[12px] text-[#71717a]">Latest signed-in member activity</p>
           </div>
 
