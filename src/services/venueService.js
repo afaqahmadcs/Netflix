@@ -195,7 +195,7 @@ function normalizeVenue(row) {
     row?.currency_code || row?.country?.default_currency_code || null;
   const currencyExponent =
     row?.country?.currency?.minor_unit_exponent ??
-    (currencyCode === 'PKR' || currencyCode === 'KRW' ? 0 : 2);
+    (currencyCode === 'PKR' || currencyCode === 'KRW' || currencyCode === 'JPY' ? 0 : 2);
 
   return {
     id: row.id,
@@ -367,8 +367,14 @@ export async function fetchVenueBySlug(slug) {
           title,
           slug,
           poster_url,
+          backdrop_url,
           content_type,
-          runtime_minutes
+          runtime_minutes,
+          trailers (
+            youtube_video_id,
+            is_primary,
+            is_active
+          )
         ),
         projection_format:projection_formats ( code, name ),
         audio_format:audio_formats ( code, name ),
@@ -378,7 +384,7 @@ export async function fetchVenueBySlug(slug) {
       .in('status', ['scheduled', 'sold_out'])
       .gte('starts_at', new Date().toISOString())
       .order('starts_at', { ascending: true })
-      .limit(50);
+      .limit(360);
 
     if (!stError && Array.isArray(showtimeRows)) {
       const hallById = new Map(venue.halls.map((h) => [h.id, h]));
@@ -403,7 +409,23 @@ export async function fetchVenueBySlug(slug) {
             eventLabel: s.event_label || null,
             episodeLabel: s.episode_label || null,
             hall: hallById.get(s.hall_id) || null,
-            movie: s.movie,
+            movie: (() => {
+              const rawTrailers = Array.isArray(s.movie.trailers)
+                ? s.movie.trailers.filter((t) => t && t.is_active !== false && t.youtube_video_id)
+                : [];
+              const primaryTrailerRow = rawTrailers.find((t) => t.is_primary) || rawTrailers[0] || null;
+              return {
+                ...s.movie,
+                backdropUrl: s.movie.backdrop_url || null,
+                posterUrl: s.movie.poster_url || null,
+                contentType: s.movie.content_type || null,
+                primaryTrailer: primaryTrailerRow
+                  ? {
+                      thumbnailUrl: `https://i.ytimg.com/vi/${primaryTrailerRow.youtube_video_id}/hqdefault.jpg`,
+                    }
+                  : null,
+              };
+            })(),
             projectionFormat: s.projection_format || null,
             audioFormat: s.audio_format || null,
             experience: s.experience || null,
@@ -413,4 +435,116 @@ export async function fetchVenueBySlug(slug) {
   }
 
   return { venue, upcomingShowtimes };
+}
+
+/**
+ * Fetch real upcoming special screenings & events (showtimes with event_label or episode_label)
+ * across all active global cinemas. Zero fabricated events.
+ */
+export async function fetchUpcomingEvents(limit = 24) {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('showtimes')
+    .select(`
+      id,
+      starts_at,
+      ends_at,
+      status,
+      currency_code,
+      base_price_minor,
+      base_price_pkr,
+      event_label,
+      episode_label,
+      hall:halls (
+        id,
+        name,
+        status,
+        cinema:cinemas (
+          id,
+          name,
+          slug,
+          timezone,
+          currency_code,
+          is_demo_venue,
+          status,
+          city_ref:cities ( name, slug ),
+          country:countries (
+            iso_code,
+            name,
+            currency:currencies ( code, minor_unit_exponent )
+          ),
+          brand:venue_brands ( name, slug, is_demo_reference )
+        )
+      ),
+      movie:movies (
+        id,
+        title,
+        slug,
+        poster_url,
+        backdrop_url,
+        content_type,
+        runtime_minutes,
+        trailers (
+          youtube_video_id,
+          is_primary,
+          is_active
+        )
+      ),
+      projection_format:projection_formats ( code, name ),
+      audio_format:audio_formats ( code, name ),
+      experience:premium_experiences ( code, name, accent_color )
+    `)
+    .in('status', ['scheduled', 'sold_out'])
+    .gte('starts_at', new Date().toISOString())
+    .or('event_label.not.is.null,episode_label.not.is.null')
+    .order('starts_at', { ascending: true })
+    .limit(limit);
+
+  if (error) return [];
+
+  return (data || [])
+    .filter((row) => row.movie && row.hall?.status === 'active' && row.hall?.cinema?.status === 'active')
+    .map((row) => {
+      const cinema = row.hall.cinema;
+      const code = row.currency_code || cinema.currency_code || 'PKR';
+      const exp =
+        cinema.country?.currency?.minor_unit_exponent ??
+        (code === 'PKR' || code === 'KRW' ? 0 : 2);
+      const minor =
+        row.base_price_minor !== null && row.base_price_minor !== undefined
+          ? Number(row.base_price_minor)
+          : code === 'PKR' && row.base_price_pkr !== null && row.base_price_pkr !== undefined
+            ? Number(row.base_price_pkr)
+            : null;
+      const rawTrailers = Array.isArray(row.movie.trailers)
+        ? row.movie.trailers.filter((t) => t && t.is_active !== false && t.youtube_video_id)
+        : [];
+      const primaryTrailerRow = rawTrailers.find((t) => t.is_primary) || rawTrailers[0] || null;
+      return {
+        id: row.id,
+        startsAt: row.starts_at,
+        status: row.status,
+        currencyCode: String(code).trim().toUpperCase(),
+        currencyExponent: exp,
+        basePriceMinor: minor,
+        eventLabel: row.event_label || null,
+        episodeLabel: row.episode_label || null,
+        hall: { id: row.hall.id, name: row.hall.name },
+        cinema,
+        movie: {
+          ...row.movie,
+          backdropUrl: row.movie.backdrop_url || null,
+          posterUrl: row.movie.poster_url || null,
+          contentType: row.movie.content_type || null,
+          primaryTrailer: primaryTrailerRow
+            ? {
+                thumbnailUrl: `https://i.ytimg.com/vi/${primaryTrailerRow.youtube_video_id}/hqdefault.jpg`,
+              }
+            : null,
+        },
+        projectionFormat: row.projection_format || null,
+        audioFormat: row.audio_format || null,
+        experience: row.experience || null,
+      };
+    });
 }

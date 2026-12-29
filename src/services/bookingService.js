@@ -96,7 +96,25 @@ export async function fetchShowtimeContext(showtimeId) {
     basePriceMinor,
     eventLabel: data.event_label || null,
     episodeLabel: data.episode_label || null,
-    movie: data.movie || null,
+    movie: data.movie
+      ? (() => {
+          const rawTrailers = Array.isArray(data.movie.trailers)
+            ? data.movie.trailers.filter((t) => t && t.is_active !== false && t.youtube_video_id)
+            : [];
+          const primaryTrailer = rawTrailers.find((t) => t.is_primary) || rawTrailers[0] || null;
+          return {
+            ...data.movie,
+            backdropUrl: data.movie.backdrop_url || null,
+            posterUrl: data.movie.poster_url || null,
+            contentType: data.movie.content_type || null,
+            primaryTrailer: primaryTrailer
+              ? {
+                  thumbnailUrl: `https://i.ytimg.com/vi/${primaryTrailer.youtube_video_id}/hqdefault.jpg`,
+                }
+              : null,
+          };
+        })()
+      : null,
     hall: data.hall || null,
     cinema,
     projectionFormat: data.projection_format || null,
@@ -226,6 +244,10 @@ export async function fetchHallPreviewContext(cinemaSlug, hallId) {
         sec?.price_modifier_minor !== null && sec?.price_modifier_minor !== undefined
           ? Number(sec.price_modifier_minor)
           : 0,
+      seat_price_modifier_minor:
+        row.price_modifier_minor !== null && row.price_modifier_minor !== undefined
+          ? Number(row.price_modifier_minor)
+          : 0,
       row_label: row.row_label,
       seat_number: row.seat_number,
       seat_category: row.category || 'regular',
@@ -353,7 +375,19 @@ export async function fetchBookingById(bookingId) {
         ends_at,
         event_label,
         episode_label,
-        movie:movies ( id, title, slug, poster_url ),
+        movie:movies (
+          id,
+          title,
+          slug,
+          poster_url,
+          backdrop_url,
+          content_type,
+          trailers (
+            youtube_video_id,
+            is_primary,
+            is_active
+          )
+        ),
         hall:halls (
           id,
           name,
@@ -399,6 +433,24 @@ export async function fetchBookingById(bookingId) {
     .maybeSingle();
 
   if (error) throwNormalized(error, 'Unable to load booking.');
+  if (data?.showtime?.movie) {
+    const m = data.showtime.movie;
+    const rawTrailers = Array.isArray(m.trailers)
+      ? m.trailers.filter((t) => t && t.is_active !== false && t.youtube_video_id)
+      : [];
+    const primaryTrailer = rawTrailers.find((t) => t.is_primary) || rawTrailers[0] || null;
+    data.showtime.movie = {
+      ...m,
+      backdropUrl: m.backdrop_url || null,
+      posterUrl: m.poster_url || null,
+      contentType: m.content_type || null,
+      primaryTrailer: primaryTrailer
+        ? {
+            thumbnailUrl: `https://i.ytimg.com/vi/${primaryTrailer.youtube_video_id}/hqdefault.jpg`,
+          }
+        : null,
+    };
+  }
   return data;
 }
 
@@ -419,7 +471,19 @@ export async function fetchMyBookings() {
       showtime:showtimes (
         id,
         starts_at,
-        movie:movies ( id, title, slug, poster_url ),
+        movie:movies (
+          id,
+          title,
+          slug,
+          poster_url,
+          backdrop_url,
+          content_type,
+          trailers (
+            youtube_video_id,
+            is_primary,
+            is_active
+          )
+        ),
         hall:halls (
           name,
           cinema:cinemas (
@@ -436,7 +500,31 @@ export async function fetchMyBookings() {
     .order('created_at', { ascending: false });
 
   if (error) throwNormalized(error, 'Unable to load your bookings.');
-  return Array.isArray(data) ? data : [];
+  return (Array.isArray(data) ? data : []).map((row) => {
+    const m = row?.showtime?.movie;
+    if (!m) return row;
+    const rawTrailers = Array.isArray(m.trailers)
+      ? m.trailers.filter((t) => t && t.is_active !== false && t.youtube_video_id)
+      : [];
+    const primaryTrailer = rawTrailers.find((t) => t.is_primary) || rawTrailers[0] || null;
+    return {
+      ...row,
+      showtime: {
+        ...row.showtime,
+        movie: {
+          ...m,
+          backdropUrl: m.backdrop_url || null,
+          posterUrl: m.poster_url || null,
+          contentType: m.content_type || null,
+          primaryTrailer: primaryTrailer
+            ? {
+                thumbnailUrl: `https://i.ytimg.com/vi/${primaryTrailer.youtube_video_id}/hqdefault.jpg`,
+              }
+            : null,
+        },
+      },
+    };
+  });
 }
 
 /**
@@ -450,4 +538,150 @@ export async function cancelBookingAtomic(bookingId, reason = '') {
   });
   if (error) throwNormalized(error, 'Unable to cancel booking.');
   return data;
+}
+
+/**
+ * Fetch real active published YouTube trailers to loop muted on the 3D auditorium screen.
+ * Includes real movie slug & content_type so each trailer links directly to its showtimes/booking page.
+ */
+export async function fetchCinemaScreenTrailers(limit = 16) {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('trailers')
+    .select(`
+      id,
+      title,
+      youtube_video_id,
+      is_primary,
+      embed_status,
+      movie:movies ( id, title, slug, content_type, status, cinema_available )
+    `)
+    .eq('is_active', true)
+    .order('is_primary', { ascending: false })
+    .limit(60);
+
+  if (error) return [];
+
+  const seen = new Set();
+  const valid = [];
+  for (const row of data || []) {
+    const vid = String(row?.youtube_video_id || '').trim();
+    if (!/^[A-Za-z0-9_-]{11}$/.test(vid)) continue;
+    if (seen.has(vid)) continue;
+    if (row.embed_status === 'restricted' || row.embed_status === 'unavailable') continue;
+    if (row.movie?.status !== 'published') continue;
+    seen.add(vid);
+    valid.push({
+      id: row.id,
+      youtubeVideoId: vid,
+      title: row.movie?.title || row.title || 'Trailer',
+      trailerTitle: row.title || '',
+      movieId: row.movie?.id || null,
+      movieSlug: row.movie?.slug || null,
+      contentType: row.movie?.content_type || 'movie',
+      cinemaAvailable: Boolean(row.movie?.cinema_available),
+    });
+  }
+
+  // Fisher-Yates shuffle so every hall visit opens with a fresh trailer loop
+  for (let i = valid.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [valid[i], valid[j]] = [valid[j], valid[i]];
+  }
+
+  return valid.slice(0, Math.max(1, limit));
+}
+
+/**
+ * Fetch real upcoming scheduled/sold_out showtimes for a specific movie, web series, TV show,
+ * anime, or documentary across all active cinemas/theaters.
+ * Never fabricates showtimes or prices.
+ */
+export async function fetchShowtimesForMovie(movieId) {
+  if (!movieId) return [];
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('showtimes')
+    .select(`
+      id,
+      starts_at,
+      ends_at,
+      status,
+      currency_code,
+      base_price_minor,
+      base_price_pkr,
+      event_label,
+      episode_label,
+      hall:halls (
+        id,
+        name,
+        status,
+        cinema:cinemas (
+          id,
+          name,
+          slug,
+          address,
+          currency_code,
+          timezone,
+          is_demo_venue,
+          status,
+          city_ref:cities ( name, slug ),
+          country:countries (
+            iso_code,
+            name,
+            default_currency_code,
+            currency:currencies ( code, minor_unit_exponent )
+          ),
+          brand:venue_brands ( name, slug, is_demo_reference )
+        )
+      ),
+      projection_format:projection_formats ( code, name ),
+      audio_format:audio_formats ( code, name ),
+      experience:premium_experiences ( code, name, accent_color )
+    `)
+    .eq('movie_id', movieId)
+    .in('status', ['scheduled', 'sold_out'])
+    .gte('starts_at', new Date().toISOString())
+    .order('starts_at', { ascending: true })
+    .limit(120);
+
+  if (error) {
+    throwNormalized(error, 'Unable to load showtimes for this title.');
+  }
+
+  return (data || [])
+    .filter((row) => row.hall?.status === 'active' && row.hall?.cinema?.status === 'active')
+    .map((row) => {
+      const cinema = row.hall.cinema;
+      const currencyCode = String(
+        row.currency_code || cinema.currency_code || cinema.country?.default_currency_code || 'PKR'
+      )
+        .trim()
+        .toUpperCase();
+      const currencyExponent =
+        cinema.country?.currency?.minor_unit_exponent ??
+        (currencyCode === 'PKR' || currencyCode === 'KRW' ? 0 : 2);
+      const basePriceMinor =
+        row.base_price_minor !== null && row.base_price_minor !== undefined
+          ? Number(row.base_price_minor)
+          : currencyCode === 'PKR' && row.base_price_pkr !== null && row.base_price_pkr !== undefined
+            ? Number(row.base_price_pkr)
+            : null;
+      return {
+        id: row.id,
+        startsAt: row.starts_at,
+        endsAt: row.ends_at,
+        status: row.status,
+        currencyCode,
+        currencyExponent,
+        basePriceMinor,
+        eventLabel: row.event_label || null,
+        episodeLabel: row.episode_label || null,
+        hall: { id: row.hall.id, name: row.hall.name },
+        cinema,
+        projectionFormat: row.projection_format || null,
+        audioFormat: row.audio_format || null,
+        experience: row.experience || null,
+      };
+    });
 }

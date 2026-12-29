@@ -26,6 +26,7 @@ export {
   fetchVenueFilters,
   fetchActiveVenues,
   fetchVenueBySlug,
+  fetchUpcomingEvents,
   filterVenuesList,
 } from './venueService';
 export {
@@ -38,4 +39,6 @@ export {
   fetchBookingById,
   fetchMyBookings,
   cancelBookingAtomic,
+  fetchCinemaScreenTrailers,
+  fetchShowtimesForMovie,
 } from './bookingService';
