@@ -12,6 +12,7 @@ import {
   Loader2,
   RefreshCw,
   RotateCcw,
+  SkipForward,
   Ticket,
   X,
 } from 'lucide-react';
@@ -24,13 +25,14 @@ import {
   ROUTES,
 } from '../../routes/routePaths';
 import {
+  fetchCinemaScreenTrailers,
   fetchHallPreviewContext,
   fetchShowtimeContext,
   fetchShowtimeSeatMap,
   holdSeatsAtomic,
   releaseMySeatHolds,
 } from '../../services/bookingService';
-import { cn, formatMoneyMinor } from '../../utils/formatters';
+import { cn, formatContentType, formatMoneyMinor } from '../../utils/formatters';
 import {
   getSeatKey,
   getSeatLabel,
@@ -65,6 +67,7 @@ export default function SeatSelectionPage() {
   const { isAuthenticated, showToast } = useEngagement();
 
   const showtimeId = searchParams.get('showtime') || '';
+  const initialViewParam = searchParams.get('view') || '';
   const isPreviewMode = Boolean(hallId) || !showtimeId;
   const mode = isPreviewMode ? 'preview' : 'showtime';
 
@@ -73,15 +76,72 @@ export default function SeatSelectionPage() {
   const [selectedKeys, setSelectedKeys] = useState([]);
   const [focusedSeatKey, setFocusedSeatKey] = useState(null);
   const [viewMode, setViewMode] = useState('3d'); // '3d' | '2d'
-  const [cameraMode, setCameraMode] = useState('overview'); // 'overview' | 'focus' | 'seatView'
-  const [lightsDimmed, setLightsDimmed] = useState(false);
+  const [cameraMode, setCameraMode] = useState(
+    initialViewParam === 'seat' ? 'seatView' : 'overview'
+  ); // 'overview' | 'focus' | 'seatView'
+  const [lightsDimmed, setLightsDimmed] = useState(initialViewParam === 'seat');
   const [webglFailed, setWebglFailed] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState(null);
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [screenTrailers, setScreenTrailers] = useState([]);
+  const [trailerIndex, setTrailerIndex] = useState(0);
+
+  // Load real active published YouTube trailers to play muted in a loop on the 3D screen
+  useEffect(() => {
+    let active = true;
+    fetchCinemaScreenTrailers(12)
+      .then((rows) => {
+        if (active && Array.isArray(rows) && rows.length > 0) {
+          setScreenTrailers(rows);
+          setTrailerIndex(0);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const youtubeTrailerIds = useMemo(() => {
+    const ids = [];
+    const moviePrimary =
+      context?.movie?.trailers?.find((t) => t.is_primary && t.is_active !== false && t.youtube_video_id) ||
+      context?.movie?.trailers?.find((t) => t.is_active !== false && t.youtube_video_id);
+    if (moviePrimary?.youtube_video_id) ids.push(moviePrimary.youtube_video_id);
+    for (const item of screenTrailers) {
+      if (item?.youtubeVideoId && !ids.includes(item.youtubeVideoId)) {
+        ids.push(item.youtubeVideoId);
+      }
+    }
+    return ids;
+  }, [context?.movie, screenTrailers]);
+
+  const handleAdvanceTrailer = useCallback(() => {
+    setTrailerIndex((prev) =>
+      youtubeTrailerIds.length > 1 ? (prev + 1) % youtubeTrailerIds.length : 0
+    );
+  }, [youtubeTrailerIds.length]);
+
+  const activeTrailerMeta = useMemo(() => {
+    if (youtubeTrailerIds.length === 0) return null;
+    const activeId = youtubeTrailerIds[trailerIndex % youtubeTrailerIds.length];
+    const match = screenTrailers.find((t) => t.youtubeVideoId === activeId);
+    return (
+      match ||
+      (context?.movie?.title
+        ? {
+            title: context.movie.title,
+            movieSlug: context.movie.slug,
+            contentType: context.movie.content_type || 'movie',
+          }
+        : null)
+    );
+  }, [youtubeTrailerIds, trailerIndex, screenTrailers, context?.movie]);
 
   const loadSeatExperience = useCallback(async () => {
     setLoading(true);
@@ -115,7 +175,14 @@ export default function SeatSelectionPage() {
         });
         setSeats(preview.seats);
         setSelectedKeys([]);
-        setFocusedSeatKey(null);
+        if (initialViewParam === 'seat' && preview.seats.length > 0) {
+          const midIdx = Math.floor(preview.seats.length / 2);
+          setFocusedSeatKey(getSeatKey(preview.seats[midIdx]));
+          setCameraMode('seatView');
+          setLightsDimmed(true);
+        } else {
+          setFocusedSeatKey(null);
+        }
       } else {
         const [stCtx, seatRows] = await Promise.all([
           fetchShowtimeContext(showtimeId),
@@ -153,7 +220,7 @@ export default function SeatSelectionPage() {
     } finally {
       setLoading(false);
     }
-  }, [isPreviewMode, hallId, slug, showtimeId]);
+  }, [isPreviewMode, hallId, slug, showtimeId, initialViewParam]);
 
   useEffect(() => {
     loadSeatExperience();
@@ -362,8 +429,10 @@ export default function SeatSelectionPage() {
             seats={seats}
             hall={context.hall}
             cinemaName={context.cinema?.name || ''}
-            movieTitle={context.movie?.title || ''}
+            movieTitle={context.movie?.title || activeTrailerMeta?.title || ''}
             posterUrl={context.movie?.poster_url || null}
+            youtubeTrailerIds={youtubeTrailerIds}
+            trailerStartIndex={trailerIndex}
             selectedIds={selectedKeys}
             focusedSeatKey={focusedSeatKey}
             cameraMode={cameraMode}
@@ -372,6 +441,15 @@ export default function SeatSelectionPage() {
             currencyCode={context.currencyCode}
             currencyExponent={context.currencyExponent}
             onToggleSeat={handleToggleSeat}
+            onRequestSeatView={(_seat, seatKey) => {
+              setFocusedSeatKey(seatKey);
+              setViewMode('3d');
+              setCameraMode('seatView');
+              setLightsDimmed(true);
+            }}
+            onRequestOverview={handleResetView}
+            onTrailerEnded={handleAdvanceTrailer}
+            onTrailerError={handleAdvanceTrailer}
             onWebGLUnavailable={() => {
               setWebglFailed(true);
               setViewMode('2d');
@@ -379,15 +457,17 @@ export default function SeatSelectionPage() {
           />
         </Suspense>
       ) : (
-        <CinemaSeatMap2D
-          seats={seats}
-          hall={context.hall}
-          selectedIds={selectedKeys}
-          mode={mode}
-          currencyCode={context.currencyCode}
-          currencyExponent={context.currencyExponent}
-          onToggleSeat={handleToggleSeat}
-        />
+        <div className="h-full w-full overflow-y-auto px-3 pb-64 pt-20 sm:px-6 sm:pt-24">
+          <CinemaSeatMap2D
+            seats={seats}
+            hall={context.hall}
+            selectedIds={selectedKeys}
+            mode={mode}
+            currencyCode={context.currencyCode}
+            currencyExponent={context.currencyExponent}
+            onToggleSeat={handleToggleSeat}
+          />
+        </div>
       )}
 
       {/* Minimal Floating Top Bar */}
@@ -436,6 +516,7 @@ export default function SeatSelectionPage() {
             >
               <button
                 type="button"
+                aria-label="3D Hall"
                 onClick={() => setViewMode('3d')}
                 className={cn(
                   'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11.5px] font-semibold transition-colors',
@@ -447,6 +528,7 @@ export default function SeatSelectionPage() {
               </button>
               <button
                 type="button"
+                aria-label="2D Map"
                 onClick={() => {
                   setViewMode('2d');
                   setCameraMode('overview');
@@ -491,14 +573,27 @@ export default function SeatSelectionPage() {
                   <span className="hidden md:inline">Overview</span>
                 </button>
               )}
+
+              {youtubeTrailerIds.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setTrailerIndex((prev) => (prev + 1) % youtubeTrailerIds.length)}
+                  aria-label="Next trailer on screen"
+                  title="Next muted trailer on screen"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-black/65 px-3 text-[11.5px] font-semibold text-[#e5e5e7] backdrop-blur-md transition-colors hover:border-amber-400/50 hover:text-amber-200"
+                >
+                  <SkipForward size={14} />
+                  <span className="hidden md:inline">Next Trailer</span>
+                </button>
+              )}
             </>
           )}
         </div>
       </header>
 
-      {/* Seat View Drag Hint */}
+      {/* Seat View Drag Hint (clears wrapped mobile header row cleanly!) */}
       {effectiveViewMode === '3d' && cameraMode === 'seatView' && (
-        <div className="pointer-events-none absolute left-1/2 top-24 z-20 -translate-x-1/2 rounded-full border border-white/15 bg-black/65 px-3.5 py-1 text-[11px] font-medium text-[#e5e5e7] backdrop-blur-md">
+        <div className="pointer-events-none absolute left-1/2 top-36 z-20 w-max max-w-[92vw] -translate-x-1/2 rounded-full border border-white/15 bg-black/65 px-3.5 py-1 text-center text-[11px] font-medium text-[#e5e5e7] backdrop-blur-md sm:top-24">
           Seated in {activeSeatObj ? `Seat ${getSeatLabel(activeSeatObj)}` : 'auditorium'} · Drag to look around 360°
         </div>
       )}
@@ -518,19 +613,61 @@ export default function SeatSelectionPage() {
         </div>
       )}
 
-      {/* Floating Bottom Stack: Hint Pill + Summary Bar (never overlaps!) */}
+      {/* Floating Bottom Stack: Now-Playing Trailer Chip + Hint Pill + Summary Bar */}
       <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-3 sm:bottom-6 sm:px-6">
+        {effectiveViewMode === '3d' && activeTrailerMeta?.title && (
+          <div className="pointer-events-auto flex max-w-[92vw] items-center gap-2.5 rounded-full border border-white/15 bg-black/72 py-1 pl-3 pr-1.5 text-[11.5px] text-white shadow-lg backdrop-blur-md">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400" aria-hidden="true" />
+            <span className="truncate font-semibold">
+              {activeTrailerMeta.title}
+            </span>
+            <span className="hidden shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-[#d4d4d8] sm:inline">
+              {formatContentType(activeTrailerMeta.contentType)}
+            </span>
+            {activeTrailerMeta.movieSlug && (
+              <Link
+                to={`${buildMovieDetailsPath(activeTrailerMeta.movieSlug)}#showtimes`}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500 px-2.5 py-1 text-[10.5px] font-bold text-black transition-colors hover:bg-amber-400"
+              >
+                <Ticket size={11} />
+                Book Tickets
+              </Link>
+            )}
+          </div>
+        )}
         {isPreviewMode && effectiveViewMode === '3d' && cameraMode === 'overview' && (
           <div className="hidden items-center gap-2 rounded-full border border-white/10 bg-black/55 px-3.5 py-1 text-[10.5px] text-[#bcbcc2] backdrop-blur-sm sm:flex">
-            <span>Drag to orbit</span>
+            <span>Drag or 2-finger swipe 360°</span>
             <span>·</span>
-            <span>Scroll to zoom</span>
+            <span>Scroll / pinch to zoom</span>
             <span>·</span>
-            <span>Click any chair for close-up &amp; seat view</span>
+            <span>Double-click any chair for Seat View</span>
           </div>
         )}
 
-        <div className="pointer-events-auto flex w-full max-w-2xl flex-col gap-3 rounded-[18px] border border-white/15 bg-[#121010]/88 p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)] backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-3.5">
+        <div className="pointer-events-auto flex w-full max-w-2xl flex-col gap-3 rounded-[18px] border border-white/15 bg-[#121010]/88 p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)] backdrop-blur-xl sm:px-5 sm:py-3.5">
+          {/* Expandable Per-Seat Price Breakdown */}
+          {breakdownOpen && summary.itemized.length > 0 && (
+            <div className="max-h-40 overflow-y-auto rounded-[12px] border border-white/10 bg-black/55 px-3 py-2 text-[12px]">
+              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#a1a1aa]">
+                Selected Seat Prices
+              </p>
+              <div className="divide-y divide-white/[0.06]">
+                {summary.itemized.map((item) => (
+                  <div key={item.key} className="flex items-center justify-between gap-3 py-1">
+                    <span className="truncate text-[#e5e5e7]">
+                      <strong className="text-amber-300">{item.label}</strong> · {item.sectionName} ({item.tierLabel})
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums text-white">
+                      {item.formattedPrice}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           {/* Selected Seats & Real Price */}
           <div className="min-w-0 flex-1">
             {summary.seatCount === 0 ? (
@@ -540,19 +677,26 @@ export default function SeatSelectionPage() {
                 </p>
                 <p className="mt-0.5 text-[11.5px] text-[#a1a1aa]">
                   {isPreviewMode
-                    ? 'Preview mode · real hall layout, no live showtime scheduled yet.'
-                    : 'Choose up to 10 seats · drag to orbit hall.'}
+                    ? 'Preview mode · real hall layout, each seat shows its tier modifier.'
+                    : 'Choose up to 10 seats · drag 360° to orbit hall.'}
                 </p>
               </div>
             ) : (
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[13.5px] font-bold text-white">
+                  <button
+                    type="button"
+                    onClick={() => setBreakdownOpen((prev) => !prev)}
+                    className="inline-flex items-center gap-1 text-left text-[13.5px] font-bold text-white hover:text-amber-200"
+                  >
                     {summary.seatCount} {summary.seatCount === 1 ? 'Seat' : 'Seats'}
-                  </span>
-                  <span className="text-[12px] font-semibold text-amber-300">
-                    {summary.labels.join(', ')}
-                  </span>
+                    <span className="text-[12px] font-semibold text-amber-300">
+                      {summary.labels.join(', ')}
+                    </span>
+                    <span className="text-[10px] text-[#a1a1aa]">
+                      {breakdownOpen ? '▲' : '▼'}
+                    </span>
+                  </button>
                   {myHoldExpiry && (
                     <button
                       type="button"
@@ -566,7 +710,7 @@ export default function SeatSelectionPage() {
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-[#bcbcc2]">
                   <span>
-                    {isPreviewMode ? 'Section modifier:' : 'Total:'}{' '}
+                    {isPreviewMode ? 'Total modifier:' : 'Total:'}{' '}
                     <strong className="tabular-nums text-white">
                       {isPreviewMode && summary.totalMinor === 0
                         ? 'Base Price'
@@ -619,6 +763,7 @@ export default function SeatSelectionPage() {
                 Continue
               </button>
             )}
+          </div>
           </div>
         </div>
       </div>

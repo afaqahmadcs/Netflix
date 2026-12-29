@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import {
+  formatSeatPriceCompact,
   formatTierName,
   getSeatKey,
   getSeatLabel,
@@ -20,9 +21,19 @@ const STATE_STYLES = {
   disabled: 'cursor-not-allowed border-sky-800/40 bg-sky-950/50 text-sky-400/60',
 };
 
+function getEffectiveSeatMinor(seat, mode) {
+  if (mode === 'preview') {
+    return (
+      Number(seat?.section_price_modifier_minor ?? 0) +
+      Number(seat?.seat_price_modifier_minor ?? 0)
+    );
+  }
+  return seat?.price_minor;
+}
+
 /**
  * Interactive 2D Auditorium Seat Map sharing the exact same Supabase inventory,
- * selection state, multi-currency pricing, and luxury dark visual language as CinemaHall3D.
+ * showing EVERY INDIVIDUAL SEAT's price directly inside the seat tile plus a tier price range legend.
  */
 export default function CinemaSeatMap2D({
   seats = [],
@@ -39,19 +50,51 @@ export default function CinemaSeatMap2D({
   const splitAfter = maxCols >= 8 ? Math.floor(maxCols / 2) - 1 : -1;
 
   const getSeatPriceText = (seat) => {
+    const minor = getEffectiveSeatMinor(seat, mode);
     if (mode === 'preview') {
-      const mod = Number(seat.section_price_modifier_minor ?? 0);
-      if (mod === 0) return 'Base Price';
-      const formatted = formatMoneyMinor(mod, currencyCode, currencyExponent);
-      return formatted === '—' ? '—' : mod > 0 ? `+${formatted}` : formatted;
+      const num = Number(minor);
+      if (num === 0) return 'Base Price';
+      const formatted = formatMoneyMinor(num, currencyCode, currencyExponent);
+      return formatted === '—' ? '—' : num > 0 ? `+${formatted}` : formatted;
     }
-    return formatMoneyMinor(seat.price_minor, currencyCode, currencyExponent);
+    return formatMoneyMinor(minor, currencyCode, currencyExponent);
+  };
+
+  // Compute min–max price range per section tier for transparent upfront pricing
+  const tierRanges = useMemo(() => {
+    const buckets = new Map();
+    for (const s of seats) {
+      const tier = String(s.section_tier || 'standard').toLowerCase();
+      const label = formatTierName(tier);
+      const val = Number(getEffectiveSeatMinor(s, mode));
+      if (!Number.isSafeInteger(val)) continue;
+      if (!buckets.has(tier)) {
+        buckets.set(tier, { tier, label, min: val, max: val, color: s.section_color || '#2563eb' });
+      } else {
+        const b = buckets.get(tier);
+        if (val < b.min) b.min = val;
+        if (val > b.max) b.max = val;
+      }
+    }
+    return [...buckets.values()];
+  }, [seats, mode]);
+
+  const formatRange = (min, max) => {
+    if (mode === 'preview') {
+      if (min === 0 && max === 0) return 'Base';
+      const fMin = min === 0 ? 'Base' : `+${formatMoneyMinor(min, currencyCode, currencyExponent)}`;
+      const fMax = `+${formatMoneyMinor(max, currencyCode, currencyExponent)}`;
+      return min === max ? fMin : `${fMin}–${fMax}`;
+    }
+    const fMin = formatMoneyMinor(min, currencyCode, currencyExponent);
+    const fMax = formatMoneyMinor(max, currencyCode, currencyExponent);
+    return min === max ? fMin : `${fMin}–${fMax}`;
   };
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center overflow-auto bg-[#0c0a0a] px-4 pb-36 pt-24">
+    <div className="flex min-h-full w-full flex-col items-center justify-start bg-[#0c0a0a] px-4 pb-12 pt-4">
       {/* Curved Cinema Screen */}
-      <div className="mb-10 w-full max-w-2xl">
+      <div className="mb-8 w-full max-w-2xl">
         <div className="mx-auto h-3 w-[88%] rounded-t-[100%] bg-gradient-to-b from-[#f3dec4]/90 to-[#f3dec4]/20 shadow-[0_8px_36px_rgba(243,222,196,0.35)]" />
         <p className="mt-2 text-center text-[11px] font-bold uppercase tracking-[0.28em] text-[#cbb6a0]/75">
           {hall?.screen_aspect ? `Screen · ${hall.screen_aspect}` : 'Cinema Screen'}
@@ -67,7 +110,12 @@ export default function CinemaSeatMap2D({
           return (
             <div key={row.key}>
               {showSectionHeader && (
-                <div className={cn('flex items-center justify-center gap-3 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#a1a1aa]', rIdx === 0 ? 'mb-3' : 'my-3')}>
+                <div
+                  className={cn(
+                    'flex items-center justify-center gap-3 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#a1a1aa]',
+                    rIdx === 0 ? 'mb-3' : 'my-3'
+                  )}
+                >
                   <span className="h-px w-12 bg-white/10" />
                   <span>{row.sectionName}</span>
                   <span className="h-px w-12 bg-white/10" />
@@ -92,9 +140,21 @@ export default function CinemaSeatMap2D({
                           ? 'available_premium'
                           : 'available_standard';
                     const styleKey = vs === 'available' ? tierKey : vs;
+                    const seatMinor = getEffectiveSeatMinor(seat, mode);
+                    const compactPrice = formatSeatPriceCompact(
+                      seatMinor,
+                      currencyCode,
+                      currencyExponent
+                    );
 
                     return (
-                      <div key={key} className={cn('flex items-center', splitAfter >= 0 && cIdx === splitAfter && 'mr-5 sm:mr-8')}>
+                      <div
+                        key={key}
+                        className={cn(
+                          'flex items-center',
+                          splitAfter >= 0 && cIdx === splitAfter && 'mr-5 sm:mr-8'
+                        )}
+                      >
                         <button
                           type="button"
                           disabled={!selectable}
@@ -103,11 +163,23 @@ export default function CinemaSeatMap2D({
                           title={`Seat ${getSeatLabel(seat)} · ${seat.section_name} (${formatTierName(tier)}) · ${getSeatPriceText(seat)}`}
                           onClick={() => onToggleSeat?.(seat, key)}
                           className={cn(
-                            'flex h-8 w-8 items-center justify-center rounded-t-[8px] rounded-b-[4px] border text-[10.5px] font-bold transition-all duration-150 sm:h-9 sm:w-9 sm:text-[11px]',
+                            'flex h-11 w-10 flex-col items-center justify-center gap-0.5 rounded-t-[9px] rounded-b-[4px] border transition-all duration-150 sm:h-12 sm:w-11',
                             STATE_STYLES[styleKey]
                           )}
                         >
-                          {seat.seat_number}
+                          <span className="text-[11px] font-black leading-none">
+                            {seat.seat_number}
+                          </span>
+                          <span
+                            className={cn(
+                              'text-[8px] font-semibold leading-none tabular-nums opacity-85',
+                              vs === 'selected' ? 'text-black/80' : 'text-white/75'
+                            )}
+                          >
+                            {mode === 'preview' && Number(seatMinor) > 0
+                              ? `+${compactPrice}`
+                              : compactPrice}
+                          </span>
                         </button>
                       </div>
                     );
@@ -123,20 +195,18 @@ export default function CinemaSeatMap2D({
         })}
       </div>
 
-      {/* Legend */}
-      <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11.5px] text-[#bcbcc2]">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-3.5 w-3.5 rounded-t border border-[#7c2d31] bg-[#4a1a1c]" />
-          Standard
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-3.5 w-3.5 rounded-t border border-[#b45309] bg-[#6c3018]" />
-          Premium / Suite
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-3.5 w-3.5 rounded-t border border-[#d4af37]/70 bg-[#2b1a18]" />
-          VIP
-        </span>
+      {/* Per-Tier Price Range Legend */}
+      <div className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11.5px] text-[#bcbcc2]">
+        {tierRanges.map((tr) => (
+          <span key={tr.tier} className="inline-flex items-center gap-1.5">
+            <span
+              className="h-3.5 w-3.5 rounded-t border border-white/25"
+              style={{ backgroundColor: tr.color }}
+            />
+            <span className="font-semibold text-white">{tr.label}:</span>
+            <span className="tabular-nums text-[#d4d4d8]">{formatRange(tr.min, tr.max)}</span>
+          </span>
+        ))}
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3.5 w-3.5 rounded-t border border-[#fbbf24] bg-[#f59e0b]" />
           Selected
