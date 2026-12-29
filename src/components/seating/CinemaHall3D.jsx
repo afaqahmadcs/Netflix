@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 import {
   computeHallGeometry,
   formatTierName,
@@ -10,6 +11,39 @@ import {
   seatCanBeSelected,
 } from '../../utils/seating';
 import { formatMoneyMinor } from '../../utils/formatters';
+import { isValidYouTubeVideoId, sendYouTubeCommand, sendYouTubeCommandWithArgs } from '../../utils/youtube';
+
+function buildYouTubeScreenTrailerUrl(videoIds = [], startIndex = 0) {
+  const clean = videoIds
+    .map((id) => String(id || '').trim())
+    .filter((id) => isValidYouTubeVideoId(id));
+  if (clean.length === 0) return null;
+
+  const safeStart = ((startIndex % clean.length) + clean.length) % clean.length;
+  const activeId = clean[safeStart];
+  // Use single video without playlist param so YouTube reliably fires playerState === 0 (ENDED)
+  // AND our app auto-advances cleanly to the next trailer + syncs title & Book Tickets button!
+  const params = new URLSearchParams({
+    autoplay: '1',
+    mute: '1',
+    controls: '0',
+    rel: '0',
+    loop: clean.length === 1 ? '1' : '0',
+    playsinline: '1',
+    modestbranding: '1',
+    iv_load_policy: '3',
+    disablekb: '1',
+    fs: '0',
+    enablejsapi: '1',
+  });
+  if (clean.length === 1) {
+    params.set('playlist', activeId);
+  }
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    params.set('origin', window.location.origin);
+  }
+  return `https://www.youtube-nocookie.com/embed/${activeId}?${params.toString()}`;
+}
 
 function createRowLabelTexture(label) {
   const canvas = document.createElement('canvas');
@@ -110,89 +144,163 @@ function createCarpetTexture() {
   return tex;
 }
 
+const LOCAL_REEL_IMAGES = [
+  '/assets/movies/eclipse-protocol.jpg',
+  '/assets/movies/karakoram-ascent.jpg',
+  '/assets/movies/iron-valkyrie.jpg',
+  '/assets/movies/abyssal-station.jpg',
+  '/assets/movies/midnight-expressway.jpg',
+  '/assets/movies/emerald-crown.jpg',
+];
+
 function createCinemaScreenCanvas(movieTitle, cinemaName) {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
-  return { canvas, ctx, movieTitle, cinemaName };
+  return {
+    canvas,
+    ctx,
+    movieTitle,
+    cinemaName,
+    reelImages: [],
+    posterImg: null,
+  };
+}
+
+function drawCoverImage(ctx, img, w, h, zoom = 1.06, panX = 0, panY = 0, alpha = 1) {
+  if (!img || !img.width || !img.height || alpha <= 0.005) return;
+  const imgRatio = img.width / img.height;
+  const targetRatio = w / h;
+  let drawW;
+  let drawH;
+  if (imgRatio > targetRatio) {
+    drawH = h * zoom;
+    drawW = drawH * imgRatio;
+  } else {
+    drawW = w * zoom;
+    drawH = drawW / imgRatio;
+  }
+  const maxShiftX = Math.max(0, (drawW - w) / 2);
+  const maxShiftY = Math.max(0, (drawH - h) / 2);
+  const dx = (w - drawW) / 2 + panX * maxShiftX;
+  const dy = (h - drawH) / 2 + panY * maxShiftY;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(img, dx, dy, drawW, drawH);
+  ctx.restore();
 }
 
 function drawScreenFrame(screenState, t, lightsDimmed, movieTitle, cinemaName) {
-  const { ctx, canvas } = screenState;
+  const { ctx, canvas, reelImages, posterImg } = screenState;
   const w = canvas.width;
   const h = canvas.height;
 
-  if (!lightsDimmed) {
-    // Warm architectural idle screen glow (matches cinema ticketing.mp4 at 00:21)
-    const bg = ctx.createRadialGradient(w * 0.5, h * 0.42, 40, w * 0.5, h * 0.5, w * 0.65);
-    bg.addColorStop(0, '#f3dec4');
-    bg.addColorStop(0.55, '#c7ab90');
-    bg.addColorStop(1, '#5a4437');
-    ctx.fillStyle = bg;
+  // Base dark cinematic frame
+  ctx.fillStyle = '#07060a';
+  ctx.fillRect(0, 0, w, h);
+
+  const loadedReel = reelImages.filter((im) => im && im.complete && im.naturalWidth > 0);
+
+  if (posterImg && posterImg.complete && posterImg.naturalWidth > 0 && movieTitle) {
+    const zoom = 1.05 + Math.sin(t * 0.25) * 0.04;
+    const panX = Math.sin(t * 0.18) * 0.6;
+    drawCoverImage(ctx, posterImg, w, h, zoom, panX, 0, 1);
+  } else if (loadedReel.length > 0) {
+    // Smooth muted trailer reel: 5.5s per shot with 1.1s cross-dissolve & Ken Burns pan/zoom
+    const shotDur = 5.5;
+    const fadeDur = 1.1;
+    const totalCycle = loadedReel.length * shotDur;
+    const pos = t % totalCycle;
+    const idx = Math.floor(pos / shotDur);
+    const localT = pos - idx * shotDur;
+    const nextIdx = (idx + 1) % loadedReel.length;
+    const progress = localT / shotDur;
+
+    const dir = idx % 2 === 0 ? 1 : -1;
+    drawCoverImage(
+      ctx,
+      loadedReel[idx],
+      w,
+      h,
+      1.04 + progress * 0.1,
+      dir * (progress * 0.85 - 0.42),
+      Math.sin(progress * Math.PI) * 0.2,
+      1
+    );
+
+    if (localT > shotDur - fadeDur && loadedReel.length > 1) {
+      const fade = (localT - (shotDur - fadeDur)) / fadeDur;
+      const nextDir = nextIdx % 2 === 0 ? 1 : -1;
+      drawCoverImage(
+        ctx,
+        loadedReel[nextIdx],
+        w,
+        h,
+        1.04 + fade * 0.02,
+        nextDir * -0.42,
+        0,
+        fade
+      );
+    }
+  } else {
+    // Instant animated gradient fallback before local stills finish decoding
+    const shiftX = Math.sin(t * 0.45) * 140;
+    const shiftY = Math.cos(t * 0.33) * 60;
+    const glow1 = ctx.createRadialGradient(w * 0.38 + shiftX, h * 0.46 + shiftY, 20, w * 0.38 + shiftX, h * 0.46 + shiftY, 440);
+    glow1.addColorStop(0, 'rgba(255, 196, 130, 0.7)');
+    glow1.addColorStop(0.45, 'rgba(229, 9, 20, 0.28)');
+    glow1.addColorStop(1, 'rgba(10, 10, 16, 0)');
+    ctx.fillStyle = glow1;
     ctx.fillRect(0, 0, w, h);
 
-    // Soft sconce scallops on upper screen edge
-    for (let i = 0; i < 4; i += 1) {
-      const sx = w * (0.2 + i * 0.2);
-      const g = ctx.createRadialGradient(sx, 0, 8, sx, 60, 210);
-      g.addColorStop(0, 'rgba(255, 240, 215, 0.45)');
-      g.addColorStop(1, 'rgba(255, 210, 160, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-    }
-
-    ctx.fillStyle = 'rgba(30, 18, 12, 0.52)';
-    ctx.font = '700 24px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText((cinemaName || 'CINEMA SCREEN').toUpperCase(), w / 2, h / 2 - 10);
-    ctx.font = '500 16px system-ui, -apple-system, sans-serif';
-    ctx.fillStyle = 'rgba(30, 18, 12, 0.38)';
-    ctx.fillText('Dim house lights to preview screening ambiance', w / 2, h / 2 + 24);
-    return;
+    const glow2 = ctx.createRadialGradient(w * 0.68 - shiftX * 0.6, h * 0.42 - shiftY, 20, w * 0.68 - shiftX * 0.6, h * 0.42 - shiftY, 390);
+    glow2.addColorStop(0, 'rgba(150, 205, 255, 0.45)');
+    glow2.addColorStop(1, 'rgba(10, 10, 16, 0)');
+    ctx.fillStyle = glow2;
+    ctx.fillRect(0, 0, w, h);
   }
 
-  // Animated cinematic screening ambiance (matches cinema ticketing.mp4 at 00:04 / 00:22)
-  const shiftX = Math.sin(t * 0.45) * 140;
-  const shiftY = Math.cos(t * 0.33) * 60;
-  const bg = ctx.createLinearGradient(0, 0, w, h);
-  bg.addColorStop(0, '#0a0d16');
-  bg.addColorStop(0.5, '#19141d');
-  bg.addColorStop(1, '#100c0d');
-  ctx.fillStyle = bg;
+  // Subtle moving projector lens flare / vignette
+  const vignette = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.18, w * 0.5, h * 0.5, w * 0.62);
+  vignette.addColorStop(0, 'rgba(0,0,0,0)');
+  vignette.addColorStop(1, lightsDimmed ? 'rgba(0,0,0,0.34)' : 'rgba(0,0,0,0.46)');
+  ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, w, h);
 
-  const glow1 = ctx.createRadialGradient(w * 0.38 + shiftX, h * 0.46 + shiftY, 20, w * 0.38 + shiftX, h * 0.46 + shiftY, 440);
-  glow1.addColorStop(0, 'rgba(255, 196, 130, 0.65)');
-  glow1.addColorStop(0.45, 'rgba(229, 9, 20, 0.25)');
-  glow1.addColorStop(1, 'rgba(10, 10, 16, 0)');
-  ctx.fillStyle = glow1;
+  // Subtle moving light sweep for unmistakable live motion
+  const sweepX = ((t * 90) % (w + 400)) - 200;
+  const sweep = ctx.createLinearGradient(sweepX - 160, 0, sweepX + 160, 0);
+  sweep.addColorStop(0, 'rgba(255,255,255,0)');
+  sweep.addColorStop(0.5, 'rgba(255,244,225,0.08)');
+  sweep.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sweep;
   ctx.fillRect(0, 0, w, h);
 
-  const glow2 = ctx.createRadialGradient(w * 0.68 - shiftX * 0.6, h * 0.42 - shiftY, 20, w * 0.68 - shiftX * 0.6, h * 0.42 - shiftY, 390);
-  glow2.addColorStop(0, 'rgba(160, 205, 255, 0.42)');
-  glow2.addColorStop(0.5, 'rgba(55, 90, 150, 0.22)');
-  glow2.addColorStop(1, 'rgba(10, 10, 16, 0)');
-  ctx.fillStyle = glow2;
-  ctx.fillRect(0, 0, w, h);
-
-  // Subtle anamorphic letterbox bars
-  ctx.fillStyle = 'rgba(0,0,0,0.42)';
+  // Soft film letterbox bars (2.39:1 scope feel)
+  ctx.fillStyle = 'rgba(0,0,0,0.72)';
   ctx.fillRect(0, 0, w, 34);
   ctx.fillRect(0, h - 34, w, 34);
 
-  // Crisp subtle title projection
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-  ctx.font = '800 44px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'center';
+  // Subtle corner "NOW PLAYING · MUTED" badge inside screen
+  ctx.fillStyle = 'rgba(0,0,0,0.58)';
+  ctx.fillRect(w - 208, h - 68, 186, 26);
+  ctx.fillStyle = 'rgba(245, 158, 11, 0.95)';
+  ctx.beginPath();
+  ctx.arc(w - 192, h - 55, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  const titleText = (movieTitle || cinemaName || 'NETFLIX CINEMA').toUpperCase();
-  ctx.fillText(titleText.length > 28 ? `${titleText.slice(0, 28)}…` : titleText, w / 2, h / 2 - 12);
+  ctx.fillText('MUTED PREVIEW REEL', w - 180, h - 55);
 
-  ctx.fillStyle = 'rgba(255, 224, 178, 0.72)';
-  ctx.font = '600 17px system-ui, -apple-system, sans-serif';
-  ctx.fillText('VIEW FROM YOUR SEAT · DRAG TO LOOK AROUND', w / 2, h / 2 + 34);
+  // Optional clean title caption bottom-left
+  ctx.fillStyle = 'rgba(255,255,255,0.82)';
+  ctx.font = '700 16px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'left';
+  const caption = (movieTitle || cinemaName || 'NETFLIX CINEMA').toUpperCase();
+  ctx.fillText(caption.length > 34 ? `${caption.slice(0, 34)}…` : caption, 26, h - 54);
 }
 
 const SECTION_LEATHER_COLORS = {
@@ -257,6 +365,9 @@ export default function CinemaHall3D({
   cinemaName = '',
   movieTitle = '',
   posterUrl = null,
+  screenVideoUrl = null,
+  youtubeTrailerIds = [],
+  trailerStartIndex = 0,
   selectedIds = [],
   focusedSeatKey = null,
   cameraMode = 'overview', // 'overview' | 'focus' | 'seatView'
@@ -265,14 +376,37 @@ export default function CinemaHall3D({
   currencyCode = 'PKR',
   currencyExponent = 0,
   onToggleSeat,
+  onRequestSeatView,
+  onRequestOverview,
+  onTrailerEnded,
+  onTrailerError,
   onWebGLUnavailable,
 }) {
   const containerRef = useRef(null);
+  const cssHostRef = useRef(null);
   const canvasHostRef = useRef(null);
   const [hoveredSeat, setHoveredSeat] = useState(null);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
 
   const geometrySpec = useMemo(() => computeHallGeometry(seats, hall), [seats, hall]);
+  const youtubeEmbedUrl = useMemo(
+    () => buildYouTubeScreenTrailerUrl(youtubeTrailerIds, trailerStartIndex),
+    [youtubeTrailerIds, trailerStartIndex]
+  );
+
+  // Refs for updating live YouTube trailer loop WITHOUT rebuilding the WebGL hall
+  const youtubeUrlRef = useRef(youtubeEmbedUrl);
+  const screenIframeRef = useRef(null);
+  const syncScreenSourceRef = useRef(() => {});
+  const lastAdvanceAtRef = useRef(0);
+  const trailerCallbacksRef = useRef({ onTrailerEnded, onTrailerError });
+  useEffect(() => {
+    trailerCallbacksRef.current = { onTrailerEnded, onTrailerError };
+  }, [onTrailerEnded, onTrailerError]);
+  useEffect(() => {
+    youtubeUrlRef.current = youtubeEmbedUrl;
+    syncScreenSourceRef.current(youtubeEmbedUrl);
+  }, [youtubeEmbedUrl]);
 
   // Keep latest reactive props inside refs so the WebGL loop NEVER rebuilds the scene on click/hover/toggle
   const onWebGLUnavailableRef = useRef(onWebGLUnavailable);
@@ -287,6 +421,8 @@ export default function CinemaHall3D({
     lightsDimmed,
     mode,
     onToggleSeat,
+    onRequestSeatView,
+    onRequestOverview,
   });
   useEffect(() => {
     stateRef.current = {
@@ -296,8 +432,10 @@ export default function CinemaHall3D({
       lightsDimmed,
       mode,
       onToggleSeat,
+      onRequestSeatView,
+      onRequestOverview,
     };
-  }, [selectedIds, focusedSeatKey, cameraMode, lightsDimmed, mode, onToggleSeat]);
+  }, [selectedIds, focusedSeatKey, cameraMode, lightsDimmed, mode, onToggleSeat, onRequestSeatView, onRequestOverview]);
 
   const seatMaterialsRef = useRef(new Map());
   const seatMetaRef = useRef(new Map());
@@ -352,22 +490,28 @@ export default function CinemaHall3D({
 
   useEffect(() => {
     const container = canvasHostRef.current;
-    if (!container) return undefined;
+    const cssHost = cssHostRef.current;
+    if (!container || !cssHost) return undefined;
 
     let renderer;
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: true,
         powerPreference: 'high-performance',
-        alpha: false,
+        alpha: true,
+        premultipliedAlpha: true,
       });
     } catch {
       onWebGLUnavailableRef.current?.();
       return undefined;
     }
 
+    const width = Math.max(container.clientWidth, 1);
+    const height = Math.max(container.clientHeight, 1);
+
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(Math.max(container.clientWidth, 1), Math.max(container.clientHeight, 1));
+    renderer.setSize(width, height);
+    renderer.setClearColor(0x090707, 1); // Opaque dark room everywhere EXCEPT alpha=0 screen cutout!
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.18;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -377,13 +521,21 @@ export default function CinemaHall3D({
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.touchAction = 'none';
 
+    // Dedicated CSS3DRenderer mounted BEHIND the WebGL canvas so real depth-tested occlusion works!
+    const cssRenderer = new CSS3DRenderer();
+    cssRenderer.setSize(width, height);
+    cssRenderer.domElement.style.position = 'absolute';
+    cssRenderer.domElement.style.inset = '0';
+    cssRenderer.domElement.style.pointerEvents = 'none';
+    cssHost.appendChild(cssRenderer.domElement);
+    const cssScene = new THREE.Scene();
+
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x090707);
     scene.fog = new THREE.FogExp2(0x090707, 0.022);
 
     const camera = new THREE.PerspectiveCamera(
       52,
-      Math.max(container.clientWidth, 1) / Math.max(container.clientHeight, 1),
+      width / height,
       0.1,
       90
     );
@@ -402,12 +554,35 @@ export default function CinemaHall3D({
       ceilingHeight,
     } = geo;
 
-    // Overview framing: angled front-top looking across the terraced plush seats (cinema ticketing.mp4 00:00)
-    const overviewPos = new THREE.Vector3(0, ceilingHeight * 0.72 + 1.8, screenZ + 0.5);
+    // Keep camera strictly inside the auditorium walls so it can NEVER go black outside the box
+    const wallMargin = 0.65;
+    const minCamX = -hallHalfWidth + wallMargin;
+    const maxCamX = hallHalfWidth - wallMargin;
+    const minCamZ = screenZ + wallMargin;
+    const maxCamZ = backWallZ - wallMargin;
+    const minCamY = 0.65;
+    const maxCamY = ceilingHeight - 0.35;
+
+    const clampCameraInsideHall = (vec) => {
+      vec.x = THREE.MathUtils.clamp(vec.x, minCamX, maxCamX);
+      vec.y = THREE.MathUtils.clamp(vec.y, minCamY, maxCamY);
+      vec.z = THREE.MathUtils.clamp(vec.z, minCamZ, maxCamZ);
+      return vec;
+    };
+
+    // Overview framing: safely inside front wall looking across terraced plush seats (cinema ticketing.mp4 00:00)
     const overviewTarget = new THREE.Vector3(
       0,
-      (geo.rowCount - 1) * stepRiseY * 0.35 + 0.4,
-      frontRowZ + (geo.rowCount - 1) * rowSpacingZ * 0.52
+      (geo.rowCount - 1) * stepRiseY * 0.34 + 0.45,
+      frontRowZ + (geo.rowCount - 1) * rowSpacingZ * 0.5
+    );
+    const overviewDefaultHeight = Math.min(maxCamY - 0.35, ceilingHeight * 0.66 + 1.4);
+    const overviewPos = clampCameraInsideHall(
+      new THREE.Vector3(0, overviewDefaultHeight, screenZ + 1.4)
+    );
+    const maxOrbitRadius = Math.max(
+      Math.hypot(overviewPos.x - overviewTarget.x, overviewPos.z - overviewTarget.z),
+      5.5
     );
 
     const camGoalPos = overviewPos.clone();
@@ -416,16 +591,25 @@ export default function CinemaHall3D({
     camera.position.copy(overviewPos);
     camera.lookAt(overviewTarget);
 
-    // Interactive camera controls state
+    // Interactive FULL 360° camera controls state
     let dragActive = false;
     let pointerDownPos = { x: 0, y: 0 };
     let pointerMoved = 0;
-    let overviewYaw = 0;
-    let overviewPitch = 0;
+    let overviewYaw = 0;   // UNCLAMPED — full 360° continuous horizontal rotation!
+    let overviewPitch = 0; // vertical tilt kept cleanly inside floor-to-ceiling envelope
     let overviewZoom = 1;
-    let lookYaw = 0;
-    let lookPitch = 0;
+    let focusYaw = 0.65;   // UNCLAMPED — full 360° orbit around the focused seat!
+    let focusPitch = 0.28;
+    let focusDist = 3.2;
+    let lookYaw = 0;       // UNCLAMPED — full 360° first-person look-around!
+    let lookPitch = -0.02;
     let activeSeatWorld = null;
+    const activePointers = new Map();
+    let lastPinchDist = null;
+    let lastPinchMid = null;
+    let seatViewFovOffset = 0;
+    let lastTapTime = 0;
+    let lastTapPos = { x: 0, y: 0 };
 
     // Lights
     const ambientLight = new THREE.AmbientLight(0xffead6, 0.42);
@@ -574,44 +758,83 @@ export default function CinemaHall3D({
       }
     }
 
-    // Side acoustic walls, rear wall, ceiling
-    const roomLength = backWallZ - screenZ + 2;
+    // Side acoustic walls, rear wall, front wall & ceiling as INWARD-FACING planes
+    // (Prevents ever seeing a pitch-black outer wall face!)
+    const roomLength = backWallZ - screenZ + 0.4;
     const roomCenterZ = (backWallZ + screenZ) / 2;
+    const roomHeight = ceilingHeight + 0.8;
+    const roomCenterY = roomHeight / 2 - 0.35;
+    const roomWidth = hallHalfWidth * 2 + 0.2;
+
+    const wallInnerMat = track(wallMat.clone());
+    wallInnerMat.side = THREE.FrontSide;
 
     const leftWall = new THREE.Mesh(
-      track(new THREE.BoxGeometry(0.35, ceilingHeight + 1.5, roomLength)),
-      wallMat
+      track(new THREE.PlaneGeometry(roomLength, roomHeight)),
+      wallInnerMat
     );
-    leftWall.position.set(-hallHalfWidth, ceilingHeight / 2 - 0.3, roomCenterZ);
+    leftWall.position.set(-hallHalfWidth, roomCenterY, roomCenterZ);
+    leftWall.rotation.y = Math.PI / 2; // faces +X (inside)
     scene.add(leftWall);
 
     const rightWall = new THREE.Mesh(
-      track(new THREE.BoxGeometry(0.35, ceilingHeight + 1.5, roomLength)),
-      wallMat
+      track(new THREE.PlaneGeometry(roomLength, roomHeight)),
+      wallInnerMat
     );
-    rightWall.position.set(hallHalfWidth, ceilingHeight / 2 - 0.3, roomCenterZ);
+    rightWall.position.set(hallHalfWidth, roomCenterY, roomCenterZ);
+    rightWall.rotation.y = -Math.PI / 2; // faces -X (inside)
     scene.add(rightWall);
 
-    const frontWall = new THREE.Mesh(
-      track(new THREE.BoxGeometry(hallHalfWidth * 2 + 0.8, ceilingHeight + 1.5, 0.35)),
-      track(new THREE.MeshStandardMaterial({ color: 0x0e0b0b, roughness: 0.92 }))
+    const frontWallMat = track(
+      new THREE.MeshStandardMaterial({ color: 0x100d0d, roughness: 0.92, side: THREE.FrontSide })
     );
-    frontWall.position.set(0, ceilingHeight / 2 - 0.3, screenZ - 0.4);
+    const frontWall = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(roomWidth, roomHeight)),
+      frontWallMat
+    );
+    frontWall.position.set(0, roomCenterY, screenZ - 0.14);
+    // faces +Z (inside)
     scene.add(frontWall);
 
     const backWall = new THREE.Mesh(
-      track(new THREE.BoxGeometry(hallHalfWidth * 2 + 0.8, ceilingHeight + 1.5, 0.35)),
-      wallMat
+      track(new THREE.PlaneGeometry(roomWidth, roomHeight)),
+      wallInnerMat
     );
-    backWall.position.set(0, ceilingHeight / 2 - 0.3, backWallZ);
+    backWall.position.set(0, roomCenterY, backWallZ);
+    backWall.rotation.y = Math.PI; // faces -Z (inside)
     scene.add(backWall);
 
-    const ceiling = new THREE.Mesh(
-      track(new THREE.BoxGeometry(hallHalfWidth * 2 + 0.8, 0.35, roomLength)),
-      track(new THREE.MeshStandardMaterial({ color: 0x0d0b0b, roughness: 0.95 }))
+    const ceilingMat = track(
+      new THREE.MeshStandardMaterial({ color: 0x120f0f, roughness: 0.95, side: THREE.FrontSide })
     );
-    ceiling.position.set(0, ceilingHeight + 0.4, roomCenterZ);
+    const ceiling = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(roomWidth, roomLength)),
+      ceilingMat
+    );
+    ceiling.position.set(0, ceilingHeight + 0.25, roomCenterZ);
+    ceiling.rotation.x = Math.PI / 2; // faces -Y (down inside)
     scene.add(ceiling);
+
+    // Soft projector beam cone from rear wall toward cinema screen (glows softly when Lights Off)
+    const beamLen = backWallZ - screenZ - 0.3;
+    const beamMat = track(
+      new THREE.MeshBasicMaterial({
+        color: 0xffe4c4,
+        transparent: true,
+        opacity: 0.025,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      })
+    );
+    const beamGeo = track(
+      new THREE.CylinderGeometry(0.18, Math.min(screenWidth * 0.48, 5.2), beamLen, 20, 1, true)
+    );
+    const beamMesh = new THREE.Mesh(beamGeo, beamMat);
+    beamMesh.position.set(0, (ceilingHeight - 0.4 + screenY) / 2, (backWallZ + screenZ) / 2);
+    beamMesh.rotation.x = Math.PI / 2 + Math.atan2(ceilingHeight - 0.4 - screenY, beamLen);
+    beamMesh.renderOrder = 5;
+    scene.add(beamMesh);
 
     // Architectural double-cone warm wall sconces (signature visual from cinema ticketing.mp4!)
     const sconceLights = [];
@@ -709,20 +932,168 @@ export default function CinemaHall3D({
     screenMesh.position.set(0, screenY, screenZ + 0.01);
     scene.add(screenMesh);
 
-    // Optional real movie poster texture when showing a live movie screening
+    // Depth-tested alpha=0 cutout material reveals the real CSS3D looping muted YouTube trailer
+    // BEHIND the WebGL canvas while keeping seats/headrests/walls naturally occluding the video!
+    const screenCutoutMat = track(
+      new THREE.ShaderMaterial({
+        vertexShader: `
+          void main() {
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          void main() {
+            gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);
+          }
+        `,
+        blending: THREE.NoBlending,
+        depthTest: true,
+        depthWrite: false,
+        transparent: false,
+        side: THREE.FrontSide,
+      })
+    );
+
+    // Build CSS3D Cinema Screen wrapper holding the real muted looping YouTube playlist iframe
+    const cssPixelW = 1280;
+    const cssPixelH = Math.round(cssPixelW * (screenHeight / Math.max(screenWidth, 0.01)));
+    const cssWrapper = document.createElement('div');
+    cssWrapper.style.width = `${cssPixelW}px`;
+    cssWrapper.style.height = `${cssPixelH}px`;
+    cssWrapper.style.position = 'relative';
+    cssWrapper.style.overflow = 'hidden';
+    cssWrapper.style.background = '#090707';
+    cssWrapper.style.pointerEvents = 'none';
+
+    const iframeEl = document.createElement('iframe');
+    iframeEl.width = '1280';
+    iframeEl.height = '720';
+    iframeEl.title = 'Auditorium Screen Trailer Loop';
+    iframeEl.allow = 'autoplay; encrypted-media; picture-in-picture';
+    iframeEl.referrerPolicy = 'strict-origin-when-cross-origin';
+    iframeEl.loading = 'eager';
+    iframeEl.style.position = 'absolute';
+    iframeEl.style.left = '50%';
+    iframeEl.style.top = '50%';
+    iframeEl.style.width = '1280px';
+    iframeEl.style.height = '720px';
+    const coverScale = Math.max(cssPixelW / 1280, cssPixelH / 720) * 1.02;
+    iframeEl.style.transform = `translate(-50%, -50%) scale(${coverScale})`;
+    iframeEl.style.border = '0';
+    iframeEl.style.pointerEvents = 'none';
+    iframeEl.addEventListener('load', () => {
+      try {
+        iframeEl.contentWindow?.postMessage(
+          JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }),
+          'https://www.youtube-nocookie.com'
+        );
+        sendYouTubeCommandWithArgs(iframeEl, 'addEventListener', ['onStateChange']);
+        sendYouTubeCommandWithArgs(iframeEl, 'addEventListener', ['onError']);
+      } catch {
+        // Ignore cross-origin handshake errors
+      }
+      sendYouTubeCommand(iframeEl, 'mute');
+      sendYouTubeCommand(iframeEl, 'playVideo');
+    });
+
+    // Automatically advance to the next trailer when current video ENDS (0) or ERRORS (deleted/restricted)
+    const onYouTubeMessage = (event) => {
+      if (event.origin !== 'https://www.youtube-nocookie.com') return;
+      if (event.source && iframeEl.contentWindow && event.source !== iframeEl.contentWindow) return;
+      let payload = event.data;
+      if (typeof payload === 'string') {
+        try {
+          payload = JSON.parse(payload);
+        } catch {
+          return;
+        }
+      }
+      if (!payload || typeof payload !== 'object') return;
+
+      const now = performance.now();
+      const canAdvance = now - lastAdvanceAtRef.current > 900;
+
+      const isEnded =
+        (payload.event === 'onStateChange' && payload.info === 0) ||
+        (payload.event === 'infoDelivery' && payload.info?.playerState === 0);
+      const isError =
+        payload.event === 'onError' ||
+        (payload.event === 'infoDelivery' && typeof payload.info?.errorCode === 'number');
+
+      if (isEnded && canAdvance) {
+        lastAdvanceAtRef.current = now;
+        trailerCallbacksRef.current.onTrailerEnded?.();
+      } else if (isError && canAdvance) {
+        lastAdvanceAtRef.current = now;
+        trailerCallbacksRef.current.onTrailerError?.(payload.info);
+      }
+    };
+    window.addEventListener('message', onYouTubeMessage);
+    cssWrapper.appendChild(iframeEl);
+    screenIframeRef.current = iframeEl;
+
+    const cssScreenObject = new CSS3DObject(cssWrapper);
+    cssScreenObject.position.set(0, screenY, screenZ + 0.01);
+    cssScreenObject.scale.set(screenWidth / cssPixelW, screenHeight / cssPixelH, 1);
+    cssScene.add(cssScreenObject);
+
+    const applyScreenSource = (nextYoutubeUrl) => {
+      if (nextYoutubeUrl) {
+        if (iframeEl.dataset.currentSrc !== nextYoutubeUrl) {
+          iframeEl.dataset.currentSrc = nextYoutubeUrl;
+          iframeEl.src = nextYoutubeUrl;
+        }
+        cssScreenObject.visible = true;
+        screenMesh.material = screenCutoutMat;
+        screenMesh.renderOrder = 999;
+      } else {
+        iframeEl.dataset.currentSrc = '';
+        iframeEl.removeAttribute('src');
+        cssScreenObject.visible = false;
+        screenMesh.material = screenMat;
+        screenMesh.renderOrder = 0;
+      }
+    };
+    syncScreenSourceRef.current = applyScreenSource;
+    applyScreenSource(youtubeUrlRef.current);
+
+    // Preload local high-res cinema stills for 0ms muted trailer reel (no CORS, no external 403s!)
+    let cancelled = false;
+    screenCanvasState.reelImages = LOCAL_REEL_IMAGES.map((src) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = src;
+      return img;
+    });
+
+    // Optional real movie poster (used when attached to a live scheduled movie showtime)
     if (posterUrl && /^https?:\/\//i.test(posterUrl)) {
-      const loader = new THREE.TextureLoader();
-      loader.setCrossOrigin('anonymous');
-      loader.load(
-        posterUrl,
-        (tex) => {
-          tex.colorSpace = THREE.SRGBColorSpace;
-          track(tex);
-          screenCanvasState.posterTex = tex;
-        },
-        undefined,
-        () => {}
-      );
+      const pImg = new Image();
+      pImg.crossOrigin = 'anonymous';
+      pImg.decoding = 'async';
+      pImg.onload = () => {
+        if (!cancelled) screenCanvasState.posterImg = pImg;
+      };
+      pImg.src = posterUrl;
+    }
+
+    // Optional real hosted MP4 video texture (always muted + looping + inline!)
+    let videoEl = null;
+    let videoTex = null;
+    if (screenVideoUrl && (/^https?:\/\//i.test(screenVideoUrl) || screenVideoUrl.startsWith('/'))) {
+      videoEl = document.createElement('video');
+      videoEl.src = screenVideoUrl;
+      videoEl.crossOrigin = 'anonymous';
+      videoEl.muted = true;
+      videoEl.defaultMuted = true;
+      videoEl.loop = true;
+      videoEl.playsInline = true;
+      videoEl.autoplay = true;
+      videoEl.play().catch(() => {});
+      videoTex = track(new THREE.VideoTexture(videoEl));
+      videoTex.colorSpace = THREE.SRGBColorSpace;
+      videoTex.minFilter = THREE.LinearFilter;
+      videoTex.magFilter = THREE.LinearFilter;
     }
 
     // Shared plush recliner geometries (beveled leather cinema chair with cupholders!)
@@ -841,34 +1212,43 @@ export default function CinemaHall3D({
       }
     }
 
-    // Compute camera goal from mode + seat key
+    // Compute camera goal from mode + seat key (STRICTLY clamped inside walls, FULL 360° yaw!)
     const applyCameraGoal = (nextMode, seatKey) => {
       const posEntry = geo.positions.find((p) => p.key === seatKey);
 
       if (nextMode === 'seatView' && posEntry) {
-        activeSeatWorld = new THREE.Vector3(posEntry.x, posEntry.y + 1.24, posEntry.z + 0.18);
-        lookYaw = 0;
-        lookPitch = -0.02;
+        activeSeatWorld = clampCameraInsideHall(
+          new THREE.Vector3(posEntry.x, posEntry.y + 1.38, posEntry.z + 0.02)
+        );
+        // Aim naturally toward screen center even from outer corner seats
+        const dx = 0 - activeSeatWorld.x;
+        const dz = screenZ - activeSeatWorld.z;
+        lookYaw = Math.atan2(dx, -dz);
+        lookPitch = -0.01;
+        seatViewFovOffset = 0;
         camGoalPos.copy(activeSeatWorld);
-        camGoalTarget.set(posEntry.x * 0.2, screenY - 0.15, screenZ);
+        camGoalTarget.set(0, screenY - 0.1, screenZ);
       } else if (nextMode === 'focus' && posEntry) {
         activeSeatWorld = null;
-        const sideSign = posEntry.x >= 0 ? -1 : 1;
+        const seatCenter = new THREE.Vector3(posEntry.x, posEntry.y + 0.65, posEntry.z + 0.05);
+        const horiz = Math.cos(focusPitch) * focusDist;
         camGoalPos.set(
-          posEntry.x + sideSign * 2.55,
-          posEntry.y + 1.65,
-          posEntry.z - 2.35
+          seatCenter.x + Math.sin(focusYaw) * horiz,
+          seatCenter.y + Math.sin(focusPitch) * focusDist + 0.4,
+          seatCenter.z + Math.cos(focusYaw) * horiz
         );
-        camGoalTarget.set(posEntry.x, posEntry.y + 0.65, posEntry.z + 0.1);
+        clampCameraInsideHall(camGoalPos);
+        camGoalTarget.copy(seatCenter);
       } else {
         activeSeatWorld = null;
-        const radius = Math.hypot(overviewPos.x, overviewPos.z - overviewTarget.z) * overviewZoom;
-        const baseAngle = Math.PI; // screen side looking back toward seats
-        camGoalPos.set(
-          overviewTarget.x + Math.sin(baseAngle + overviewYaw) * radius,
-          THREE.MathUtils.clamp(overviewPos.y + overviewPitch * 5.5, 4.2, ceilingHeight + 2.8),
-          overviewTarget.z + Math.cos(baseAngle + overviewYaw) * radius
-        );
+        // Full 360° continuous orbit around the auditorium center, scaled to stay strictly INSIDE walls
+        const radius = maxOrbitRadius * overviewZoom;
+        const angle = Math.PI + overviewYaw; // 0 yaw = front looking toward seats
+        const rawX = overviewTarget.x + Math.sin(angle) * radius;
+        const rawZ = overviewTarget.z + Math.cos(angle) * radius;
+        const rawY = overviewDefaultHeight + overviewPitch * (ceilingHeight * 0.45);
+        camGoalPos.set(rawX, rawY, rawZ);
+        clampCameraInsideHall(camGoalPos);
         camGoalTarget.copy(overviewTarget);
       }
     };
@@ -876,7 +1256,7 @@ export default function CinemaHall3D({
     triggerCameraGoalRef.current = applyCameraGoal;
     applyCameraGoal(stateRef.current.cameraMode, stateRef.current.focusedSeatKey);
 
-    // Raycaster & pointer interaction
+    // Raycaster & pointer interaction (mouse drag + touch drag + 2-finger pinch zoom!)
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
@@ -892,29 +1272,94 @@ export default function CinemaHall3D({
       return null;
     };
 
+    const getPinchState = () => {
+      const pts = [...activePointers.values()];
+      if (pts.length < 2) return null;
+      return {
+        dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y),
+        midX: (pts[0].x + pts[1].x) / 2,
+        midY: (pts[0].y + pts[1].y) / 2,
+      };
+    };
+
+    const applyHorizontalLookOrOrbit = (dx, dy) => {
+      const curMode = stateRef.current.cameraMode;
+      if (curMode === 'seatView' && activeSeatWorld) {
+        // FULL 360° unclamped horizontal look-around
+        lookYaw -= dx * 0.0058;
+        lookPitch = THREE.MathUtils.clamp(lookPitch - dy * 0.0042, -0.62, 0.62);
+      } else if (curMode === 'focus') {
+        // FULL 360° unclamped orbit around the selected chair
+        focusYaw -= dx * 0.0065;
+        focusPitch = THREE.MathUtils.clamp(focusPitch + dy * 0.0045, 0.05, 0.95);
+        applyCameraGoal('focus', stateRef.current.focusedSeatKey);
+      } else {
+        // FULL 360° unclamped orbit around the entire auditorium
+        overviewYaw -= dx * 0.006;
+        overviewPitch = THREE.MathUtils.clamp(overviewPitch + dy * 0.0045, -0.85, 0.4);
+        applyCameraGoal('overview', null);
+      }
+    };
+
     const onPointerDown = (e) => {
+      try {
+        renderer.domElement.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore capture errors on synthetic events
+      }
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size >= 2) {
+        const pinch = getPinchState();
+        lastPinchDist = pinch?.dist ?? null;
+        lastPinchMid = pinch ? { x: pinch.midX, y: pinch.midY } : null;
+        dragActive = false;
+        return;
+      }
       dragActive = true;
       pointerDownPos = { x: e.clientX, y: e.clientY };
       pointerMoved = 0;
     };
 
     const onPointerMove = (e) => {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      // Two-finger gesture: simultaneous pinch-to-zoom AND full 360° drag orbit!
+      if (activePointers.size >= 2) {
+        const pinch = getPinchState();
+        if (pinch) {
+          if (lastPinchDist !== null) {
+            const delta = (lastPinchDist - pinch.dist) * 0.004;
+            if (stateRef.current.cameraMode === 'seatView') {
+              seatViewFovOffset = THREE.MathUtils.clamp(seatViewFovOffset + delta * 18, -24, 18);
+            } else if (stateRef.current.cameraMode === 'focus') {
+              focusDist = THREE.MathUtils.clamp(focusDist + delta * 3.5, 2.0, 5.5);
+              applyCameraGoal('focus', stateRef.current.focusedSeatKey);
+            } else {
+              overviewZoom = THREE.MathUtils.clamp(overviewZoom + delta, 0.45, 1.05);
+              applyCameraGoal('overview', null);
+            }
+          }
+          if (lastPinchMid !== null) {
+            applyHorizontalLookOrOrbit(
+              pinch.midX - lastPinchMid.x,
+              pinch.midY - lastPinchMid.y
+            );
+          }
+          lastPinchDist = pinch.dist;
+          lastPinchMid = { x: pinch.midX, y: pinch.midY };
+        }
+        return;
+      }
+
       if (dragActive) {
         const dx = e.clientX - pointerDownPos.x;
         const dy = e.clientY - pointerDownPos.y;
         pointerMoved += Math.abs(dx) + Math.abs(dy);
         pointerDownPos = { x: e.clientX, y: e.clientY };
 
-        if (stateRef.current.cameraMode === 'seatView' && activeSeatWorld) {
-          lookYaw = THREE.MathUtils.clamp(lookYaw - dx * 0.0052, -Math.PI * 0.92, Math.PI * 0.92);
-          lookPitch = THREE.MathUtils.clamp(lookPitch - dy * 0.0038, -0.58, 0.55);
-        } else {
-          overviewYaw = THREE.MathUtils.clamp(overviewYaw - dx * 0.0045, -0.82, 0.82);
-          overviewPitch = THREE.MathUtils.clamp(overviewPitch + dy * 0.004, -0.45, 0.45);
-          if (stateRef.current.cameraMode === 'overview') {
-            applyCameraGoal('overview', null);
-          }
-        }
+        applyHorizontalLookOrOrbit(dx, dy);
         renderer.domElement.style.cursor = 'grabbing';
         setHoveredSeat(null);
         return;
@@ -937,29 +1382,82 @@ export default function CinemaHall3D({
     };
 
     const onPointerUp = (e) => {
+      try {
+        renderer.domElement.releasePointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore release errors
+      }
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) {
+        lastPinchDist = null;
+        lastPinchMid = null;
+      }
       if (!dragActive) return;
       dragActive = false;
       renderer.domElement.style.cursor = 'grab';
 
       // Click/tap threshold: ignore real drag gestures
-      if (pointerMoved < 7 && stateRef.current.cameraMode !== 'seatView') {
+      if (pointerMoved < 8) {
+        const now = performance.now();
+        const isDoubleTap =
+          now - lastTapTime < 320 &&
+          Math.hypot(e.clientX - lastTapPos.x, e.clientY - lastTapPos.y) < 36;
+        lastTapTime = now;
+        lastTapPos = { x: e.clientX, y: e.clientY };
+
+        const curMode = stateRef.current.cameraMode;
+        if (curMode === 'seatView') {
+          if (isDoubleTap) stateRef.current.onRequestOverview?.();
+          return;
+        }
+
         const key = pickSeat(e.clientX, e.clientY);
         if (key) {
           const seat = seatMetaRef.current.get(key);
-          if (seat && seatCanBeSelected(seat, stateRef.current.mode)) {
+          if (isDoubleTap && seat) {
+            stateRef.current.onRequestSeatView?.(seat, key);
+          } else if (seat && seatCanBeSelected(seat, stateRef.current.mode)) {
             stateRef.current.onToggleSeat?.(seat, key);
           }
         }
       }
     };
 
+    const onPointerCancel = (e) => {
+      activePointers.delete(e.pointerId);
+      lastPinchDist = null;
+      lastPinchMid = null;
+      dragActive = false;
+    };
+
     const onWheel = (e) => {
-      if (stateRef.current.cameraMode === 'seatView') return;
       e.preventDefault();
-      overviewZoom = THREE.MathUtils.clamp(overviewZoom + e.deltaY * 0.0008, 0.62, 1.38);
-      if (stateRef.current.cameraMode === 'overview') {
+      const curMode = stateRef.current.cameraMode;
+      // Horizontal trackpad swipe OR Shift+Wheel rotates FULL 360° in every mode!
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 0.5 || e.shiftKey) {
+        const spin = e.shiftKey && Math.abs(e.deltaX) < 1 ? e.deltaY : e.deltaX;
+        applyHorizontalLookOrOrbit(-spin * 0.65, 0);
+        return;
+      }
+
+      if (curMode === 'seatView') {
+        seatViewFovOffset = THREE.MathUtils.clamp(seatViewFovOffset + e.deltaY * 0.03, -24, 18);
+      } else if (curMode === 'focus') {
+        focusDist = THREE.MathUtils.clamp(focusDist + e.deltaY * 0.0022, 2.0, 5.5);
+        applyCameraGoal('focus', stateRef.current.focusedSeatKey);
+      } else {
+        // Never allow zooming outside the front/back walls!
+        overviewZoom = THREE.MathUtils.clamp(overviewZoom + e.deltaY * 0.0007, 0.45, 1.05);
         applyCameraGoal('overview', null);
       }
+    };
+
+    const onContextLost = (e) => {
+      e.preventDefault();
+    };
+    const onContextRestored = () => {
+      renderer.render(scene, camera);
+      cssRenderer.render(cssScene, camera);
     };
 
     const onResize = () => {
@@ -969,12 +1467,16 @@ export default function CinemaHall3D({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      cssRenderer.setSize(w, h);
     };
 
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
     renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
     window.addEventListener('resize', onResize);
 
     // Animation loop (using performance.now() — no deprecated THREE.Clock!)
@@ -986,31 +1488,42 @@ export default function CinemaHall3D({
     camera.position.copy(camGoalPos);
     camera.lookAt(camGoalTarget);
     renderer.render(scene, camera);
+    cssRenderer.render(cssScene, camera);
 
     const animate = () => {
       rafId = window.requestAnimationFrame(animate);
       const elapsed = (performance.now() - startMs) / 1000;
       const dimmed = stateRef.current.lightsDimmed;
       const isSeatView = stateRef.current.cameraMode === 'seatView';
+      const isPortrait = camera.aspect < 0.9;
 
-      // Smoothly widen FOV slightly in Seat View so full cinema screen fits comfortably
-      const targetFov = isSeatView ? 64 : 52;
+      // Smoothly adapt FOV for portrait mobile & interactive Seat View wheel/pinch zoom
+      const baseFov = isSeatView
+        ? isPortrait ? 72 : 66
+        : isPortrait ? 68 : 54;
+      const targetFov = isSeatView
+        ? THREE.MathUtils.clamp(baseFov + seatViewFovOffset, 38, 86)
+        : baseFov;
       if (Math.abs(camera.fov - targetFov) > 0.05) {
         camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.08);
         camera.updateProjectionMatrix();
       }
 
       // Smoothly dim / brighten house lights (signature transition from cinema ticketing.mp4)
-      const targetAmbient = dimmed ? 0.14 : 0.44;
-      const targetSconce = dimmed ? 0.45 : 1.55;
-      const targetWash = dimmed ? 0.24 : 0.78;
-      const targetBounce = dimmed ? 2.85 : 1.55;
+      const targetAmbient = dimmed ? 0.16 : 0.48;
+      const targetSconce = dimmed ? 0.48 : 1.65;
+      const targetWash = dimmed ? 0.28 : 0.8;
+      const targetBounce = dimmed ? 2.9 : 1.65;
+      const targetBeam = youtubeUrlRef.current
+        ? 0 // keep live YouTube trailer video frame 100% crisp with no hard cone rim
+        : dimmed ? 0.06 : 0.015;
 
       ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, targetAmbient, 0.06);
-      hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, dimmed ? 0.18 : 0.5, 0.06);
-      overheadKey.intensity = THREE.MathUtils.lerp(overheadKey.intensity, dimmed ? 0.22 : 0.8, 0.06);
+      hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, dimmed ? 0.2 : 0.52, 0.06);
+      overheadKey.intensity = THREE.MathUtils.lerp(overheadKey.intensity, dimmed ? 0.24 : 0.82, 0.06);
       sconceWashMat.opacity = THREE.MathUtils.lerp(sconceWashMat.opacity, targetWash, 0.06);
       screenBounceLight.intensity = THREE.MathUtils.lerp(screenBounceLight.intensity, targetBounce, 0.06);
+      beamMat.opacity = THREE.MathUtils.lerp(beamMat.opacity, targetBeam, 0.06);
       for (const pl of sconceLights) {
         pl.intensity = THREE.MathUtils.lerp(pl.intensity, targetSconce, 0.06);
       }
@@ -1022,19 +1535,19 @@ export default function CinemaHall3D({
         if (entry) entry.cushion.emissiveIntensity = pulse;
       }
 
-      // Animate screen glow canvas ~12 fps (lightweight, silky smooth)
-      if (elapsed - lastScreenDraw > 0.08) {
-        lastScreenDraw = elapsed;
-        if (dimmed && screenCanvasState.posterTex) {
-          screenMat.map = screenCanvasState.posterTex;
-        } else {
-          screenMat.map = screenTex;
+      // Live muted video / cinema reel playback (only when CSS3D YouTube loop is NOT active)
+      if (!youtubeUrlRef.current) {
+        if (videoEl && videoTex && videoEl.readyState >= 2) {
+          if (screenMat.map !== videoTex) screenMat.map = videoTex;
+        } else if (elapsed - lastScreenDraw > 0.042) {
+          lastScreenDraw = elapsed;
+          if (screenMat.map !== screenTex) screenMat.map = screenTex;
           drawScreenFrame(screenCanvasState, elapsed, dimmed, movieTitle, cinemaName);
           screenTex.needsUpdate = true;
         }
       }
 
-      // Camera damping
+      // Camera damping + hard inside-room safety clamp every single frame
       if (isSeatView && activeSeatWorld) {
         const targetDist = 8;
         const lookDirX = Math.sin(lookYaw) * Math.cos(lookPitch);
@@ -1047,23 +1560,43 @@ export default function CinemaHall3D({
         );
       }
 
-      camera.position.lerp(camGoalPos, 0.075);
-      camCurrentTarget.lerp(camGoalTarget, 0.085);
+      camera.position.lerp(camGoalPos, 0.085);
+      clampCameraInsideHall(camera.position);
+      camCurrentTarget.lerp(camGoalTarget, 0.09);
       camera.lookAt(camCurrentTarget);
 
       renderer.render(scene, camera);
+      if (youtubeUrlRef.current) {
+        cssRenderer.render(cssScene, camera);
+      }
     };
 
     animate();
 
     return () => {
+      cancelled = true;
+      syncScreenSourceRef.current = () => {};
+      screenIframeRef.current = null;
       window.cancelAnimationFrame(rafId);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
       renderer.domElement.removeEventListener('wheel', onWheel);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+      window.removeEventListener('message', onYouTubeMessage);
       window.removeEventListener('resize', onResize);
 
+      iframeEl.removeAttribute('src');
+      if (cssRenderer.domElement.parentNode === cssHost) {
+        cssHost.removeChild(cssRenderer.domElement);
+      }
+      if (videoEl) {
+        videoEl.pause();
+        videoEl.removeAttribute('src');
+        videoEl.load();
+      }
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
@@ -1072,12 +1605,14 @@ export default function CinemaHall3D({
       }
       renderer.dispose();
     };
-  }, [geometrySpec, cinemaName, movieTitle, posterUrl]);
+  }, [geometrySpec, cinemaName, movieTitle, posterUrl, screenVideoUrl]);
 
   const hoveredPrice = useMemo(() => {
     if (!hoveredSeat) return '';
     if (mode === 'preview') {
-      const mod = Number(hoveredSeat.section_price_modifier_minor ?? 0);
+      const mod =
+        Number(hoveredSeat.section_price_modifier_minor ?? 0) +
+        Number(hoveredSeat.seat_price_modifier_minor ?? 0);
       if (mod === 0) return 'Base Price';
       const formatted = formatMoneyMinor(mod, currencyCode, currencyExponent);
       return formatted === '—' ? '—' : mod > 0 ? `+${formatted}` : formatted;
@@ -1099,8 +1634,10 @@ export default function CinemaHall3D({
 
   return (
     <div ref={containerRef} className="relative h-full w-full select-none overflow-hidden bg-[#090707]">
+      {/* CSS3D muted looping YouTube trailer layer BEHIND WebGL (true 3D depth occlusion!) */}
+      <div ref={cssHostRef} className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-hidden" />
       {/* Dedicated empty DOM host exclusively owned by Three.js WebGL canvas */}
-      <div ref={canvasHostRef} className="absolute inset-0 h-full w-full" />
+      <div ref={canvasHostRef} className="absolute inset-0 z-[1] h-full w-full" />
 
       {hoveredSeat && cameraMode !== 'seatView' && (
         <div
