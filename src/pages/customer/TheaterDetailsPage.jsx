@@ -7,6 +7,7 @@ import {
   Calendar,
   Clock,
   ExternalLink,
+  Eye,
   FlaskConical,
   Globe,
   Mail,
@@ -17,10 +18,12 @@ import {
   Users,
 } from 'lucide-react';
 import { Button, EmptyState } from '../../components/common';
+import { TitleArtwork } from '../../components/customer';
 import TheaterCapabilityBadges, {
   DemoVenueBadge,
   formatLayoutPreset,
 } from '../../components/theaters/TheaterCapabilityBadges';
+import VenueArtBanner from '../../components/theaters/VenueArtBanner';
 import {
   buildMovieDetailsPath,
   buildSeatSelectionPath,
@@ -28,7 +31,24 @@ import {
   ROUTES,
 } from '../../routes/routePaths';
 import { fetchVenueBySlug } from '../../services/venueService';
-import { formatMoneyMinor } from '../../utils/formatters';
+import { formatContentType, formatMoneyMinor } from '../../utils/formatters';
+
+const DATE_RANGE_OPTIONS = [
+  { id: 'all', label: 'All (1 Yr)', days: 366 },
+  { id: '7d', label: '7 Days', days: 7 },
+  { id: '30d', label: '30 Days', days: 30 },
+  { id: '90d', label: '90 Days', days: 90 },
+  { id: '365d', label: 'Full Year', days: 365 },
+];
+
+const SCREENING_TYPE_TABS = [
+  { id: 'all', label: 'All' },
+  { id: 'movie', label: 'Movies' },
+  { id: 'web_series', label: 'Web Series' },
+  { id: 'tv_show', label: 'TV Shows' },
+  { id: 'anime', label: 'Anime' },
+  { id: 'documentary', label: 'Documentaries' },
+];
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -113,6 +133,46 @@ function safeExternalUrl(url) {
   }
 }
 
+function MiniHallFloorplan({ hall }) {
+  const rows = Math.min(Math.max(Number(hall?.rowsCount) || 6, 3), 8);
+  const cols = Math.min(Math.max(Number(hall?.colsCount) || 10, 4), 12);
+  const splitAfter = cols >= 8 ? Math.floor(cols / 2) - 1 : -1;
+  const sections = hall?.seatingSections || [];
+  const vipColor = sections.find((s) => s.tier === 'vip')?.display_color || '#f59e0b';
+  const suiteColor = sections.find((s) => s.tier === 'suite')?.display_color || '#c2410c';
+  const stdColor = sections.find((s) => s.tier === 'standard')?.display_color || '#2563eb';
+
+  return (
+    <div className="rounded-[12px] border border-white/[0.08] bg-[#0e0e11] px-4 py-3.5">
+      <div className="mx-auto mb-3 h-1.5 w-3/5 rounded-t-full bg-gradient-to-r from-transparent via-amber-200/80 to-transparent" />
+      <div className="flex flex-col items-center gap-1.5">
+        {Array.from({ length: rows }).map((_, rIdx) => {
+          const color = rIdx === 0 ? vipColor : rIdx === rows - 1 ? suiteColor : stdColor;
+          return (
+            <div key={rIdx} className="flex items-center gap-1">
+              {Array.from({ length: cols }).map((__, cIdx) => (
+                <span
+                  key={cIdx}
+                  className={
+                    splitAfter >= 0 && cIdx === splitAfter
+                      ? 'mr-2.5 h-2 w-2.5 rounded-t-[3px] opacity-85'
+                      : 'h-2 w-2.5 rounded-t-[3px] opacity-85'
+                  }
+                  style={{ backgroundColor: HEX_COLOR_RE.test(color) ? color : '#3b82f6' }}
+                  aria-hidden="true"
+                />
+              ))}
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-2.5 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-[#71717a]">
+        Live Layout Preview · {rows} Rows × {cols} Seats
+      </p>
+    </div>
+  );
+}
+
 /**
  * Venue Details Page (/theaters/:slug).
  * Displays real venue metadata, active halls, separated technologies,
@@ -124,6 +184,9 @@ export default function TheaterDetailsPage() {
 
   const [venue, setVenue] = useState(null);
   const [upcomingShowtimes, setUpcomingShowtimes] = useState([]);
+  const [screeningTypeFilter, setScreeningTypeFilter] = useState('all');
+  const [dateRangeFilter, setDateRangeFilter] = useState('all');
+  const [visibleCount, setVisibleCount] = useState(24);
   const [notFound, setNotFound] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -229,16 +292,12 @@ export default function TheaterDetailsPage() {
 
       {/* Venue Hero */}
       <section className="mx-auto w-full max-w-[1280px] px-[3.5%]">
-        <div className="relative overflow-hidden rounded-[18px] border border-white/[0.1] bg-[#181818]">
-          <div className="relative min-h-[240px] w-full bg-gradient-to-br from-[#2a0a0d] via-[#17171a] to-[#0e0e10] sm:min-h-[290px]">
-            {venue.imageUrl && (
-              <img
-                src={venue.imageUrl}
-                alt={venue.name}
-                className="absolute inset-0 h-full w-full object-cover opacity-45"
-              />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-[#181818]/75 to-black/30" />
+        <div className="relative overflow-hidden rounded-[22px] border border-white/[0.1] bg-[#141416] shadow-[0_28px_72px_rgba(0,0,0,0.65)]">
+          <div className="relative min-h-[260px] w-full sm:min-h-[300px]">
+            <div className="pointer-events-none absolute inset-0">
+              <VenueArtBanner venue={venue} showMonogram={false} />
+            </div>
+            <div className="absolute inset-0 bg-gradient-to-t from-[#141416] via-[#141416]/72 to-black/25" />
 
             <div className="relative flex flex-col gap-4 p-6 sm:p-8 lg:p-10">
               <div className="flex flex-wrap items-center gap-2">
@@ -417,13 +476,22 @@ export default function TheaterDetailsPage() {
                       </div>
                     </div>
                   </div>
-                  <Link
-                    to={buildTheaterHallPreviewPath(venue.slug, hall.id)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-400/45 bg-amber-500/15 px-3.5 py-2 text-[12px] font-bold text-amber-200 transition-colors hover:bg-amber-500/25 hover:text-white"
-                  >
-                    <Ticket size={13} />
-                    3D Hall View
-                  </Link>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+                    <Link
+                      to={`${buildTheaterHallPreviewPath(venue.slug, hall.id)}?view=seat`}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[12px] font-bold text-black transition-colors hover:bg-neutral-200"
+                    >
+                      <Eye size={13} />
+                      View From Seat
+                    </Link>
+                    <Link
+                      to={buildTheaterHallPreviewPath(venue.slug, hall.id)}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-400/45 bg-amber-500/15 px-3.5 py-2 text-[12px] font-bold text-amber-200 transition-colors hover:bg-amber-500/25 hover:text-white"
+                    >
+                      <Ticket size={13} />
+                      3D Hall View
+                    </Link>
+                  </div>
                 </div>
 
                 <TheaterCapabilityBadges
@@ -432,6 +500,9 @@ export default function TheaterDetailsPage() {
                   experiences={hall.experiences}
                   showGroupLabels
                 />
+
+                {/* Architectural Mini Floorplan Preview */}
+                <MiniHallFloorplan hall={hall} />
 
                 {/* Seating Sections */}
                 <div className="border-t border-white/[0.08] pt-4">
@@ -487,7 +558,7 @@ export default function TheaterDetailsPage() {
         )}
       </section>
 
-      {/* Upcoming Screenings (Real Supabase Showtimes Only — No Booking in Phase 1) */}
+      {/* Upcoming Screenings (Real Supabase Showtimes Divided by Movie / Series / Show / Anime) */}
       <section className="mx-auto mt-12 w-full max-w-[1280px] px-[3.5%]">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -495,47 +566,139 @@ export default function TheaterDetailsPage() {
               Upcoming Screenings
             </h2>
             <p className="mt-1 text-[13px] text-[#a1a1aa]">
-              Live scheduled showtimes at this venue. Online seat selection and booking are
-              coming in the next phase.
+              Movies, web series, TV shows, anime, and documentaries scheduled at this venue.
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {upcomingShowtimes.length > 0 &&
+              DATE_RANGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setDateRangeFilter(opt.id);
+                    setVisibleCount(24);
+                  }}
+                  className={
+                    dateRangeFilter === opt.id
+                      ? 'rounded-full bg-amber-500 px-3 py-1 text-[11px] font-bold text-black'
+                      : 'rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-[#d4d4d8] hover:border-white/35'
+                  }
+                >
+                  {opt.label}
+                </button>
+              ))}
+            <Link
+              to={ROUTES.MY_BOOKINGS}
+              className="ml-1 inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/[0.06] px-3 py-1 text-[11px] font-semibold text-white hover:bg-white/[0.12]"
+            >
+              <Ticket size={11} />
+              My Bookings
+            </Link>
+          </div>
         </div>
+
+        {upcomingShowtimes.length > 0 && (() => {
+          const maxDaysForTabs = DATE_RANGE_OPTIONS.find((d) => d.id === dateRangeFilter)?.days ?? 366;
+          const tabCutoffMs = Date.now() + maxDaysForTabs * 24 * 60 * 60 * 1000;
+          const dateFilteredForTabs = upcomingShowtimes.filter((st) => {
+            const t = new Date(st.startsAt).getTime();
+            return Number.isNaN(t) ? true : t <= tabCutoffMs;
+          });
+          return (
+            <div className="mb-4 flex flex-wrap items-center gap-1.5">
+              {SCREENING_TYPE_TABS.map((tab) => {
+                const active = screeningTypeFilter === tab.id;
+                const count =
+                  tab.id === 'all'
+                    ? dateFilteredForTabs.length
+                    : dateFilteredForTabs.filter((s) => s.movie?.content_type === tab.id).length;
+                if (tab.id !== 'all' && count === 0) return null;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setScreeningTypeFilter(tab.id);
+                      setVisibleCount(24);
+                    }}
+                    className={
+                      active
+                        ? 'rounded-full bg-white px-3 py-1 text-[11.5px] font-bold text-black'
+                        : 'rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-[11.5px] font-medium text-[#d4d4d8] hover:border-white/35 hover:text-white'
+                    }
+                  >
+                    {tab.label} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()}
 
         {upcomingShowtimes.length === 0 ? (
           <EmptyState
             icon={Calendar}
             title="No upcoming screenings scheduled at this venue yet."
-            description="When showtimes are published for this theater, they will appear here with real dates, formats, and multi-currency base pricing."
+            description="When showtimes for movies, web series, shows, or anime are assigned to this theater in Supabase, they will appear here automatically divided by category."
           />
-        ) : (
-          <div className="space-y-3">
-            {upcomingShowtimes.map((st) => (
+        ) : (() => {
+          const maxDays = DATE_RANGE_OPTIONS.find((d) => d.id === dateRangeFilter)?.days ?? 366;
+          const cutoffMs = Date.now() + maxDays * 24 * 60 * 60 * 1000;
+          const filteredList = upcomingShowtimes.filter((st) => {
+            if (screeningTypeFilter !== 'all' && st.movie?.content_type !== screeningTypeFilter) {
+              return false;
+            }
+            const t = new Date(st.startsAt).getTime();
+            return Number.isNaN(t) ? true : t <= cutoffMs;
+          });
+          const sliced = filteredList.slice(0, visibleCount);
+
+          if (filteredList.length === 0) {
+            return (
+              <EmptyState
+                icon={Calendar}
+                title="No screenings match this date range"
+                description="Try switching to Full Year or clearing the category filter."
+              />
+            );
+          }
+
+          return (
+            <div className="space-y-3">
+              {sliced.map((st) => (
               <div
                 key={st.id}
                 className="flex flex-col gap-4 rounded-[14px] border border-white/[0.08] bg-[#181818] p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-center gap-3.5">
-                  {st.movie.poster_url ? (
-                    <img
-                      src={st.movie.poster_url}
-                      alt={st.movie.title}
-                      loading="lazy"
-                      className="h-20 w-14 shrink-0 rounded-md object-cover bg-[#111]"
-                    />
-                  ) : (
-                    <div className="flex h-20 w-14 shrink-0 items-center justify-center rounded-md border border-white/10 bg-[#111] text-[#666]">
-                      <Ticket size={18} />
+                  <Link
+                    to={buildMovieDetailsPath(st.movie.slug)}
+                    className="block w-[54px] shrink-0 overflow-hidden rounded-lg bg-[#111] ring-1 ring-white/15 sm:w-[60px]"
+                  >
+                    <div className="aspect-[9/16] w-full">
+                      <TitleArtwork
+                        movie={st.movie}
+                        variant="thumb"
+                        preferPoster
+                        showFallbackTitle={false}
+                      />
                     </div>
-                  )}
+                  </Link>
 
                   <div className="min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
                       <Link
                         to={buildMovieDetailsPath(st.movie.slug)}
                         className="truncate text-[16px] font-bold text-white hover:underline"
                       >
                         {st.movie.title}
                       </Link>
+                      {st.movie.content_type && (
+                        <span className="rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-[#e5e5e7]">
+                          {formatContentType(st.movie.content_type)}
+                        </span>
+                      )}
                       {st.eventLabel && (
                         <span className="rounded-full border border-primary/40 bg-primary/15 px-2 py-0.5 text-[10.5px] font-semibold text-red-200">
                           {st.eventLabel}
@@ -592,13 +755,25 @@ export default function TheaterDetailsPage() {
                     }
                   >
                     <Ticket size={13} />
-                    {st.status === 'sold_out' ? 'Sold Out' : 'Select Seats'}
+                    {st.status === 'sold_out' ? 'Sold Out' : 'Book Seats'}
                   </Link>
                 </div>
               </div>
-            ))}
-          </div>
-        )}
+              ))}
+              {filteredList.length > visibleCount && (
+                <div className="flex justify-center pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + 24)}
+                    className="rounded-full border border-white/20 bg-white/[0.05] px-6 py-2 text-[13px] font-semibold text-white hover:bg-white/[0.12]"
+                  >
+                    Show More ({filteredList.length - visibleCount} remaining)
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </section>
     </div>
   );
