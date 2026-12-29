@@ -21,10 +21,17 @@ export function formatCurrency(amount, { code = false } = {}) {
 const CURRENCY_FORMAT_DEFAULTS = {
   PKR: { locale: 'en-PK', exponent: 0 },
   KRW: { locale: 'ko-KR', exponent: 0 },
+  JPY: { locale: 'ja-JP', exponent: 0 },
   AED: { locale: 'en-AE', exponent: 2 },
+  SAR: { locale: 'en-SA', exponent: 2 },
   GBP: { locale: 'en-GB', exponent: 2 },
+  EUR: { locale: 'de-DE', exponent: 2 },
   USD: { locale: 'en-US', exponent: 2 },
   CAD: { locale: 'en-CA', exponent: 2 },
+  AUD: { locale: 'en-AU', exponent: 2 },
+  SGD: { locale: 'en-SG', exponent: 2 },
+  INR: { locale: 'en-IN', exponent: 2 },
+  TRY: { locale: 'tr-TR', exponent: 2 },
 };
 
 const ISO_CURRENCY_RE = /^[A-Z]{3}$/;
