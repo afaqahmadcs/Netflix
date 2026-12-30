@@ -31,6 +31,7 @@ const AdminMoviesPage = lazy(() => import('../pages/admin/AdminMoviesPage'));
 const AdminAddMoviePage = lazy(() => import('../pages/admin/AdminAddMoviePage'));
 const AdminEditMoviePage = lazy(() => import('../pages/admin/AdminEditMoviePage'));
 const AdminTrailersPage = lazy(() => import('../pages/admin/AdminTrailersPage'));
+const AdminDiscoverTrailersPage = lazy(() => import('../pages/admin/AdminDiscoverTrailersPage'));
 const AdminTaxonomyPage = lazy(() => import('../pages/admin/AdminTaxonomyPage'));
 const AdminCinemasPage = lazy(() => import('../pages/admin/AdminCinemasPage'));
 const AdminShowtimesPage = lazy(() => import('../pages/admin/AdminShowtimesPage'));
@@ -101,6 +102,7 @@ export default function AppRoutes() {
         <Route path={ROUTES.ADMIN_MOVIE_NEW} element={<AdminAddMoviePage />} />
         <Route path={ROUTES.ADMIN_MOVIE_EDIT} element={<AdminEditMoviePage />} />
         <Route path={ROUTES.ADMIN_TRAILERS} element={<AdminTrailersPage />} />
+        <Route path={ROUTES.ADMIN_TRAILERS_DISCOVER} element={<AdminDiscoverTrailersPage />} />
         <Route path={ROUTES.ADMIN_TAXONOMY} element={<AdminTaxonomyPage />} />
         <Route path={ROUTES.ADMIN_CINEMAS} element={<AdminCinemasPage />} />
         <Route path={ROUTES.ADMIN_SHOWTIMES} element={<AdminShowtimesPage />} />

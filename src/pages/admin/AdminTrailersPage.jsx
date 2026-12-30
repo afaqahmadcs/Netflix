@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
+  Compass,
   ExternalLink,
   Film,
   Loader2,
@@ -30,7 +31,7 @@ import {
   pruneSelectionToVisible,
   splitIntoVerifyBatches,
 } from '../../utils/youtubeVerify';
-import { buildAdminMovieEditPath } from '../../routes/routePaths';
+import { ROUTES, buildAdminMovieEditPath } from '../../routes/routePaths';
 import {
   buildYouTubeEmbedUrl,
   buildYouTubeThumbnailUrl,
@@ -340,6 +341,13 @@ export default function AdminTrailersPage() {
         <div className="flex flex-wrap items-center gap-2">
           {isAdmin && (
             <>
+              <Link
+                to={ROUTES.ADMIN_TRAILERS_DISCOVER}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/35 bg-sky-500/10 px-3.5 py-2 text-[13px] font-semibold text-sky-200 hover:bg-sky-500/20"
+              >
+                <Compass size={14} />
+                Discover Trailers
+              </Link>
               <button
                 type="button"
                 disabled={selectedIds.length === 0 || verifyLoading || verifyApplying}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Clapperboard,
+  Compass,
   ExternalLink,
   Film,
   LayoutDashboard,
@@ -31,7 +32,8 @@ const NAV_GROUPS = [
     items: [
       { label: 'Movies & Titles', to: ROUTES.ADMIN_MOVIES, icon: Film, end: true },
       { label: 'Add New Title', to: ROUTES.ADMIN_MOVIE_NEW, icon: Plus },
-      { label: 'Trailers Audit', to: ROUTES.ADMIN_TRAILERS, icon: Clapperboard },
+      { label: 'Trailers Audit', to: ROUTES.ADMIN_TRAILERS, icon: Clapperboard, end: true },
+      { label: 'Discover Trailers', to: ROUTES.ADMIN_TRAILERS_DISCOVER, icon: Compass },
       { label: 'Genres & OTT', to: ROUTES.ADMIN_TAXONOMY, icon: Tag },
     ],
   },
