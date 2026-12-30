@@ -171,7 +171,7 @@ test('fetchYouTubeVideosBatch fails closed on 429 quota, 403, timeout, and malfo
 });
 
 test('runVerifyTrailersWorkflow supports dry_run, 24h freshness skip, official_verified=false, and zero writes on API errors', async () => {
-  const nowMs = Date.parse('2026-12-30T10:00:00Z');
+  const nowMs = Date.now();
   const trailers = [
     { id: 't1', youtube_video_id: 'EOwTdTZA8D8', embed_status: 'unverified', last_checked_at: null, thumbnail_url: 'https://i.ytimg.com/vi/EOwTdTZA8D8/maxresdefault.jpg' },
     { id: 't2', youtube_video_id: 'abc12345678', embed_status: 'embeddable', last_checked_at: new Date(nowMs - 3600_000).toISOString() },
