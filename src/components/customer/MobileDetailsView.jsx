@@ -14,6 +14,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import MovieShowtimesSection from '../theaters/MovieShowtimesSection';
+import MovieReviewsSection from './MovieReviewsSection';
 import { useEngagement } from '../../context/EngagementContext';
 import { useActivePreview, usePreviewSound } from '../../hooks/usePreviewSound';
 import { buildMovieDetailsPath } from '../../routes/routePaths';
@@ -120,6 +121,7 @@ export default function MobileDetailsView({ title, related = [] }) {
   const tabs = [
     ...(title.castProfiles?.length ? [{ id: 'cast', label: 'Cast' }] : []),
     { id: 'theaters', label: 'Theaters & Tickets' },
+    { id: 'reviews', label: 'Reviews' },
     { id: 'trailers', label: 'Trailers & More' },
     { id: 'more', label: 'More Like This' },
   ];
@@ -404,6 +406,10 @@ export default function MobileDetailsView({ title, related = [] }) {
 
           {activeTab === 'theaters' && (
             <MovieShowtimesSection movie={title} compact />
+          )}
+
+          {activeTab === 'reviews' && (
+            <MovieReviewsSection movieId={title.id} movieTitle={title.title} compact />
           )}
 
           {activeTab === 'trailers' && (

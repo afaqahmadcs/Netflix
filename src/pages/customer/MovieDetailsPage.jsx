@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Badge, Button, EmptyState } from '../../components/common';
 import MovieShowtimesSection from '../../components/theaters/MovieShowtimesSection';
+import MovieReviewsSection from '../../components/customer/MovieReviewsSection';
 import {
   CastRow,
   HeroSkeleton,
@@ -405,6 +406,9 @@ export default function MovieDetailsPage() {
 
         {/* Real Theater Showtimes & Ticket Booking */}
         <MovieShowtimesSection movie={title} />
+
+        {/* Real Supabase-backed Audience Reviews & Ratings */}
+        <MovieReviewsSection movieId={title.id} movieTitle={title.title} />
 
         {/* Series / Movie Cast Portraits (real TMDB headshots) */}
         {title.castProfiles?.length > 0 && (
