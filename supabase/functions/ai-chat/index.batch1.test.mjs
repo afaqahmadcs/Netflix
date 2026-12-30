@@ -1614,3 +1614,203 @@ test('4I-3: tool-result loop preserves the initial language directive across rou
   assert.match(SYSTEM_INSTRUCTION, /Never switch languages because of city/i);
   assert.match(SYSTEM_INSTRUCTION, /do not translate proper nouns/i);
 });
+
+// ============================================================================
+// Lookup Resilience — Cross-round cache, grounded final synthesis, clean errors
+// ============================================================================
+
+test('Lookups: cross-round duplicate tool calls reuse cached result without hitting DB again', async () => {
+  let dbCalls = 0;
+  let round = 0;
+  const res = await runGeminiToolLoop({
+    initialContents: [{ role: 'user', parts: [{ text: 'Show cinemas in Lahore and recheck.' }] }],
+    deadlineMs: Date.now() + 10_000,
+    callModel: async (contents) => {
+      round += 1;
+      if (round === 1) {
+        return {
+          ok: true,
+          status: 200,
+          parts: [{ functionCall: { name: 'list_cinemas', args: { city: 'Lahore' } } }],
+        };
+      }
+      if (round === 2) {
+        // Identical tool call repeated with different key order or same args in next round
+        return {
+          ok: true,
+          status: 200,
+          parts: [{ functionCall: { name: 'list_cinemas', args: { city: 'Lahore' } } }],
+        };
+      }
+      const secondResp = contents[contents.length - 1].parts[0].functionResponse.response.result;
+      assert.equal(secondResp.reused_from_earlier_round, true);
+      assert.equal(secondResp.cinemas[0].name, 'Cue Cinema Gulberg');
+      return { ok: true, status: 200, parts: [{ text: 'Cue Cinema Gulberg is in Lahore.' }] };
+    },
+    executeRound: (parts, sharedCache) =>
+      executeToolCallsForRound(
+        parts,
+        async () => {
+          dbCalls += 1;
+          return { ok: true, count: 1, cinemas: [{ name: 'Cue Cinema Gulberg' }] };
+        },
+        4,
+        Date.now() + 10_000,
+        Date.now,
+        sharedCache,
+      ),
+  });
+
+  assert.equal(res.ok, true);
+  assert.equal(dbCalls, 1);
+  assert.match(res.finalText, /Cue Cinema Gulberg/);
+});
+
+test('Lookups: round-limit exhaustion with usable prior tool data runs tool-free final synthesis', async () => {
+  const calls = [];
+  const res = await runGeminiToolLoop({
+    initialContents: [{ role: 'user', parts: [{ text: 'Compare every movie and showtime across Lahore.' }] }],
+    maxRounds: 2,
+    deadlineMs: Date.now() + 10_000,
+    callModel: async (contents, _remainingMs, options) => {
+      calls.push({ disableTools: Boolean(options?.disableTools), turns: contents.length });
+      if (options?.disableTools) {
+        return {
+          ok: true,
+          status: 200,
+          parts: [{ text: 'I found Cue Cinema Gulberg for Lahore. Which movie would you like showtimes for?' }],
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        parts: [{ functionCall: { name: 'list_cinemas', args: { city: `Lahore-${calls.length}` } } }],
+      };
+    },
+    executeRound: async () => [
+      {
+        functionResponse: {
+          name: 'list_cinemas',
+          response: { result: { ok: true, count: 1, cinemas: [{ name: 'Cue Cinema Gulberg' }] } },
+        },
+      },
+    ],
+  });
+
+  assert.equal(res.ok, true);
+  assert.equal(calls[calls.length - 1].disableTools, true);
+  assert.match(res.finalText, /Cue Cinema Gulberg/);
+});
+
+test('Lookups: round-limit exhaustion with prior data returns honest partial fallback when synthesis fails', async () => {
+  const res = await runGeminiToolLoop({
+    initialContents: [{ role: 'user', parts: [{ text: 'Show everything.' }] }],
+    maxRounds: 1,
+    deadlineMs: Date.now() + 10_000,
+    callModel: async (_contents, _remainingMs, options) => {
+      if (options?.disableTools) {
+        return { ok: false, status: 502, errorCode: 'GEMINI_UPSTREAM_ERROR', errorMessage: 'Upstream error' };
+      }
+      return {
+        ok: true,
+        status: 200,
+        parts: [{ functionCall: { name: 'search_titles', args: { query: 'Dune' } } }],
+      };
+    },
+    executeRound: async () => [
+      {
+        functionResponse: {
+          name: 'search_titles',
+          response: { result: { ok: true, count: 1, titles: [{ title: 'Dune' }] } },
+        },
+      },
+    ],
+  });
+
+  assert.equal(res.ok, true);
+  assert.match(res.finalText, /specific movie, cinema, city, or date/i);
+  assert.doesNotMatch(res.finalText, /Upstream error|GEMINI_/i);
+});
+
+test('Lookups: broad question with zero usable tool results returns 422 TOOL_ROUND_LIMIT clarification', async () => {
+  const res = await runGeminiToolLoop({
+    initialContents: [{ role: 'user', parts: [{ text: 'Tell me all details everywhere.' }] }],
+    maxRounds: 1,
+    deadlineMs: Date.now() + 10_000,
+    callModel: async () => ({
+      ok: true,
+      status: 200,
+      parts: [{ functionCall: { name: 'search_titles', args: { query: 'a' } } }],
+    }),
+    executeRound: async () => [
+      {
+        functionResponse: {
+          name: 'search_titles',
+          response: { result: { ok: false, error: 'Too broad' } },
+        },
+      },
+    ],
+  });
+
+  assert.equal(res.ok, false);
+  assert.equal(res.status, 422);
+  assert.equal(res.code, 'TOOL_ROUND_LIMIT');
+  assert.match(res.error, /specific movie, cinema, city, or date/i);
+});
+
+test('Lookups: timeout during final synthesis surfaces 504 REQUEST_DEADLINE_EXCEEDED', async () => {
+  const res = await runGeminiToolLoop({
+    initialContents: [{ role: 'user', parts: [{ text: 'Find all showtimes.' }] }],
+    maxRounds: 1,
+    deadlineMs: Date.now() + 10_000,
+    callModel: async (_contents, _remainingMs, options) => {
+      if (options?.disableTools) {
+        return {
+          ok: false,
+          status: 504,
+          errorCode: 'REQUEST_DEADLINE_EXCEEDED',
+          errorMessage: 'The AI request exceeded its total time budget. Please try again.',
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        parts: [{ functionCall: { name: 'list_cinemas', args: { city: 'Lahore' } } }],
+      };
+    },
+    executeRound: async () => [
+      {
+        functionResponse: {
+          name: 'list_cinemas',
+          response: { result: { ok: true, count: 1, cinemas: [{ name: 'Cue Cinema Gulberg' }] } },
+        },
+      },
+    ],
+  });
+
+  assert.equal(res.ok, false);
+  assert.equal(res.status, 504);
+  assert.equal(res.code, 'REQUEST_DEADLINE_EXCEEDED');
+});
+
+test('Lookups: callGemini omits tools and adds synthesis guidance when disableTools is true', async () => {
+  const origFetch = globalThis.fetch;
+  let capturedBody = null;
+  globalThis.fetch = async (_url, init) => {
+    capturedBody = JSON.parse(String(init?.body || '{}'));
+    return new Response(
+      JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Grounded summary.' }] } }] }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+  try {
+    const out = await callGemini('test-key', 'gemini-3.5-flash-lite', [{ role: 'user', parts: [{ text: 'Hi' }] }], 5000, {
+      disableTools: true,
+    });
+    assert.equal(out.ok, true);
+    assert.equal('tools' in capturedBody, false);
+    assert.match(capturedBody.systemInstruction.parts[0].text, /FINAL SYNTHESIS MODE/);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

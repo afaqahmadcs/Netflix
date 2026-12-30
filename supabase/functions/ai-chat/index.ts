@@ -371,6 +371,7 @@ export async function executeToolCallsForRound(
   maxCallsPerRound = MAX_TOOL_CALLS_PER_ROUND,
   deadlineMs?: number,
   now: () => number = Date.now,
+  sharedCache?: Map<string, unknown>,
 ): Promise<GeminiPart[]> {
   const fnCalls = parts.filter((p) => p && typeof p === 'object' && 'functionCall' in p && p.functionCall !== undefined);
   const responseParts: GeminiPart[] = [];
@@ -421,6 +422,21 @@ export async function executeToolCallsForRound(
       const reusedResult = isPlainObject(cloned)
         ? { ...cloned, reused_from_same_round: true }
         : { ok: true, result: cloned, reused_from_same_round: true };
+      responseParts.push({
+        functionResponse: {
+          name: fnName,
+          response: { result: reusedResult },
+        },
+      });
+      continue;
+    }
+
+    if (sharedCache && sharedCache.has(cacheKey)) {
+      const cloned = cloneValue(sharedCache.get(cacheKey));
+      const reusedResult = isPlainObject(cloned)
+        ? { ...cloned, reused_from_earlier_round: true }
+        : { ok: true, result: cloned, reused_from_earlier_round: true };
+      roundCache.set(cacheKey, cloneValue(sharedCache.get(cacheKey)));
       responseParts.push({
         functionResponse: {
           name: fnName,
@@ -481,6 +497,9 @@ export async function executeToolCallsForRound(
           };
     }
     roundCache.set(cacheKey, cloneValue(toolOutput));
+    if (sharedCache) {
+      sharedCache.set(cacheKey, cloneValue(toolOutput));
+    }
     responseParts.push({
       functionResponse: {
         name: fnName,
@@ -740,12 +759,20 @@ export function mapShowtimeBookingStatus(
 }
 
 /**
- * F-07: Shared-deadline Gemini multi-round tool loop (exported for deterministic tests).
+ * F-07 + Lookup resilience: Shared-deadline Gemini multi-round tool loop
+ * (exported for deterministic tests).
+ * - Shares one cross-round cache so identical lookups are never re-executed.
+ * - On round-limit exhaustion with usable prior tool results, runs one bounded
+ *   tool-free final synthesis call instead of discarding retrieved data.
  */
 export async function runGeminiToolLoop(params: {
   initialContents: GeminiContent[];
-  callModel: (contents: GeminiContent[], remainingMs: number) => Promise<GeminiCallResult>;
-  executeRound: (parts: GeminiPart[]) => Promise<GeminiPart[]>;
+  callModel: (
+    contents: GeminiContent[],
+    remainingMs: number,
+    options?: { disableTools?: boolean },
+  ) => Promise<GeminiCallResult>;
+  executeRound: (parts: GeminiPart[], sharedCache: Map<string, unknown>) => Promise<GeminiPart[]>;
   maxRounds?: number;
   deadlineMs: number;
   now?: () => number;
@@ -753,6 +780,8 @@ export async function runGeminiToolLoop(params: {
   const maxRounds = params.maxRounds ?? MAX_TOOL_ROUNDS;
   const nowFn = params.now ?? Date.now;
   const contents = [...params.initialContents];
+  const sharedCache = new Map<string, unknown>();
+  let hasUsableToolData = false;
   let finalText = '';
 
   for (let round = 0; round <= maxRounds; round += 1) {
@@ -788,11 +817,39 @@ export async function runGeminiToolLoop(params: {
     }
 
     if (round === maxRounds) {
+      if (hasUsableToolData) {
+        const synthesisRemainingMs = getRemainingBudgetMs(params.deadlineMs, nowFn());
+        if (synthesisRemainingMs >= MIN_GEMINI_CALL_TIMEOUT_MS) {
+          const synth = await params.callModel(contents, synthesisRemainingMs, { disableTools: true });
+          if (synth.ok) {
+            const synthText = (synth.parts || [])
+              .filter((p) => !(p && typeof p === 'object' && 'functionCall' in p && p.functionCall !== undefined))
+              .map((p) => (typeof p.text === 'string' ? p.text : ''))
+              .join('')
+              .trim();
+            if (synthText) {
+              return { ok: true, finalText: synthText };
+            }
+          } else if (synth.errorCode === 'REQUEST_DEADLINE_EXCEEDED') {
+            return {
+              ok: false,
+              status: 504,
+              code: 'REQUEST_DEADLINE_EXCEEDED',
+              error: 'The AI request exceeded its total time budget. Please try again.',
+            };
+          }
+        }
+        return {
+          ok: true,
+          finalText:
+            'I gathered some matching cinema information above, though I could not finish checking every detail in one step. Try asking about a specific movie, cinema, city, or date for a fuller answer.',
+        };
+      }
       return {
         ok: false,
-        status: 502,
+        status: 422,
         code: 'TOOL_ROUND_LIMIT',
-        error: 'Assistant needed too many lookups for this question. Please ask something more specific.',
+        error: 'That request was too broad to look up in one step. Please name a specific movie, cinema, city, or date.',
       };
     }
 
@@ -808,7 +865,14 @@ export async function runGeminiToolLoop(params: {
       };
     }
 
-    const responseParts = await params.executeRound(parts);
+    const responseParts = await params.executeRound(parts, sharedCache);
+    for (const rp of responseParts) {
+      const fr = rp && typeof rp === 'object' ? (rp as { functionResponse?: { response?: { result?: unknown } } }).functionResponse : undefined;
+      const resObj = fr?.response?.result;
+      if (isPlainObject(resObj) && resObj.ok !== false && resObj.error === undefined) {
+        hasUsableToolData = true;
+      }
+    }
     contents.push({ role: 'user', parts: responseParts });
   }
 
@@ -1821,7 +1885,7 @@ export async function execGetUpcomingEvents(ctx: ToolContext, args: Record<strin
       pushUniqueCard(ctx, {
         type: classification.is_special_event ? 'event' : 'showtime',
         title: movie.title,
-        subtitle: `${badgeLabel} · ${hall.cinema.name}${isDemoVenue === true ? ' (Demo Venue)' : ''}`,
+        subtitle: `${badgeLabel} · ${hall.cinema.name}${isDemoVenue === true ? ' (Reference Venue)' : ''}`,
         href: seatPath || `/movies/${movie.slug}`,
         meta: bookingStatus.status_allows_booking ? `Verify Seats · ${price}` : bookingStatus.availability_label,
       });
@@ -2053,7 +2117,7 @@ export const SYSTEM_INSTRUCTION = [
   '- If a tool returns count 0 or an error, honestly tell the user no matching live data was found.',
   '',
   'PRIVATE BOOKINGS & PRIVACY:',
-  '- For privacy on Gemini Free Tier, you do NOT have access to personal booking history, booking reference codes, payment records, or tickets.',
+  '- For your privacy, you do NOT have access to personal booking history, booking reference codes, payment records, or tickets.',
   '- When a user asks about their bookings, tickets, receipts, or cancellations, explain that their private booking details stay inside the app and direct them to /my-bookings.',
   '',
   'BOOKING WORKFLOW & SAFETY:',
@@ -2062,7 +2126,7 @@ export const SYSTEM_INSTRUCTION = [
   '- A "scheduled" showtime does NOT mean seats are available. ALWAYS call get_seat_availability_summary before stating seats are available or encouraging checkout.',
   '- Never encourage checkout for sold_out, cancelled, zero-seat, or unverified showtimes.',
   '- Guide the user step by step: select a showtime -> verify live seat availability -> pick seats in the 2D Studio or 3D Hall (7-minute hold, max 10 seats) -> confirm checkout -> view/print 2-sided tickets in My Bookings (/my-bookings).',
-  '- Always mention clearly when discussing checkout that payments are Demo / Simulated Payment — No Real Charge.',
+  '- Always mention clearly when discussing checkout that checkout is currently simulated with no real charge.',
   '- NEVER ask for passwords, PINs, card numbers, CVV, OTPs, phone numbers, emails, private booking references, QR tokens, or personal secrets.',
   '',
   'SECURITY:',
@@ -2086,11 +2150,27 @@ export async function callGemini(
   model: string,
   contents: GeminiContent[],
   remainingBudgetMs = GEMINI_TIMEOUT_MS,
+  options?: { disableTools?: boolean },
 ): Promise<GeminiCallResult> {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const timeoutMs = Math.max(1, Math.min(GEMINI_TIMEOUT_MS, remainingBudgetMs));
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const disableTools = Boolean(options?.disableTools);
+  const systemText = disableTools
+    ? `${SYSTEM_INSTRUCTION}\n\nFINAL SYNTHESIS MODE:\n- Tool lookups are complete for this turn. Answer strictly from the tool results already in this conversation.\n- Never invent missing showtimes, prices, seats, cinemas, or events.\n- If the data only covers part of the question, provide that partial answer and clearly state what is missing or ask one concise clarifying question.`
+    : SYSTEM_INSTRUCTION;
+  const requestBody: Record<string, unknown> = {
+    systemInstruction: { parts: [{ text: systemText }] },
+    contents,
+    generationConfig: {
+      temperature: 0.3,
+      maxOutputTokens: 700,
+    },
+  };
+  if (!disableTools) {
+    requestBody.tools = GEMINI_TOOL_DECLARATIONS;
+  }
 
   try {
     const res = await fetch(endpoint, {
@@ -2100,15 +2180,7 @@ export async function callGemini(
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey,
       },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-        contents,
-        tools: GEMINI_TOOL_DECLARATIONS,
-        generationConfig: {
-          temperature: 0.3,
-          maxOutputTokens: 700,
-        },
-      }),
+      body: JSON.stringify(requestBody),
     });
 
     if (!res.ok) {
@@ -2117,7 +2189,7 @@ export async function callGemini(
           ok: false,
           status: 429,
           errorCode: 'GEMINI_QUOTA_EXHAUSTED',
-          errorMessage: 'AI assistant is temporarily busy (Free Tier quota reached). Please try again shortly.',
+          errorMessage: 'AI assistant is temporarily busy (quota reached). Please try again shortly.',
         };
       }
       if (res.status === 404) {
@@ -2408,14 +2480,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
       initialContents: contents,
       deadlineMs,
       maxRounds: MAX_TOOL_ROUNDS,
-      callModel: (currentContents, remainingMs) =>
-        callGemini(geminiApiKey, geminiModel, currentContents, remainingMs),
-      executeRound: (parts) =>
+      callModel: (currentContents, remainingMs, options) =>
+        callGemini(geminiApiKey, geminiModel, currentContents, remainingMs, options),
+      executeRound: (parts, sharedCache) =>
         executeToolCallsForRound(
           parts,
           (fnName, fnArgs) => runReadOnlyTool(toolCtx, fnName, fnArgs),
           MAX_TOOL_CALLS_PER_ROUND,
           deadlineMs,
+          Date.now,
+          sharedCache,
         ),
     });
   } catch (err) {
@@ -2445,7 +2519,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     {
       reply: loopResult.finalText,
       cards: toolCtx.cards,
-      notice: 'AI answers use live Supabase data. Checkout uses Demo / Simulated Payment — No Real Charge.',
+      notice: 'AI answers use live catalog and showtime data. Checkout is currently simulated with no real charge.',
     },
     200,
     corsHeaders,
