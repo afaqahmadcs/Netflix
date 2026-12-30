@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Logo } from '../components/common';
 import { MobileBottomNav } from '../components/customer';
+import { AiChatWidget } from '../components/ai';
 import ProfileAvatar from '../components/customer/ProfileAvatar';
 import { useEngagement } from '../context/EngagementContext';
 import { supabase } from '../lib/supabaseClient';
@@ -598,6 +599,8 @@ export default function CustomerLayout() {
       </footer>
       {/* Mobile Floating Glass Pill Bottom Dock */}
       <MobileBottomNav />
+      {/* NETFLIX AI Discovery Companion (self-suppressed on ticket/confirmation routes) */}
+      <AiChatWidget />
     </div>
   );
 }
