@@ -32,6 +32,8 @@ export async function fetchShowtimeContext(showtimeId) {
         slug,
         poster_url,
         backdrop_url,
+        synopsis,
+        release_year,
         runtime_minutes,
         content_type,
         trailers ( id, youtube_video_id, is_primary, is_active, embed_status )

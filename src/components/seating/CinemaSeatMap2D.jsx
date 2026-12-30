@@ -43,6 +43,7 @@ export default function CinemaSeatMap2D({
   currencyCode = 'PKR',
   currencyExponent = 0,
   onToggleSeat,
+  embedded = false,
 }) {
   const rows = useMemo(() => groupSeatsByRow(seats), [seats]);
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
@@ -92,11 +93,23 @@ export default function CinemaSeatMap2D({
   };
 
   return (
-    <div className="flex min-h-full w-full flex-col items-center justify-start bg-[#0c0a0a] px-4 pb-12 pt-4">
+    <div
+      className={cn(
+        'flex w-full flex-col items-center justify-start',
+        embedded ? 'bg-transparent px-1 py-2' : 'min-h-full bg-[#0c0a0a] px-4 pb-12 pt-4'
+      )}
+    >
       {/* Curved Cinema Screen */}
       <div className="mb-8 w-full max-w-2xl">
-        <div className="mx-auto h-3 w-[88%] rounded-t-[100%] bg-gradient-to-b from-[#f3dec4]/90 to-[#f3dec4]/20 shadow-[0_8px_36px_rgba(243,222,196,0.35)]" />
-        <p className="mt-2 text-center text-[11px] font-bold uppercase tracking-[0.28em] text-[#cbb6a0]/75">
+        <div
+          className={cn(
+            'mx-auto h-2.5 w-[88%] rounded-t-[100%]',
+            embedded
+              ? 'bg-gradient-to-b from-[#E50914] via-[#ff4d57]/70 to-transparent shadow-[0_8px_40px_rgba(229,9,20,0.55)]'
+              : 'bg-gradient-to-b from-[#f3dec4]/90 to-[#f3dec4]/20 shadow-[0_8px_36px_rgba(243,222,196,0.35)]'
+          )}
+        />
+        <p className="mt-2.5 text-center text-[11px] font-bold uppercase tracking-[0.34em] text-[#e5e5e7]/80">
           {hall?.screen_aspect ? `Screen · ${hall.screen_aspect}` : 'Cinema Screen'}
         </p>
       </div>
