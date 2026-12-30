@@ -17,10 +17,11 @@ import {
   X,
 } from 'lucide-react';
 import { Button, EmptyState } from '../../components/common';
-import CinemaSeatMap2D from '../../components/seating/CinemaSeatMap2D';
+import CinemaBookingStudio2D from '../../components/seating/CinemaBookingStudio2D';
 import { useEngagement } from '../../context/EngagementContext';
 import {
   buildMovieDetailsPath,
+  buildSeatSelectionPath,
   buildTheaterDetailsPath,
   ROUTES,
 } from '../../routes/routePaths';
@@ -29,6 +30,7 @@ import {
   fetchHallPreviewContext,
   fetchShowtimeContext,
   fetchShowtimeSeatMap,
+  fetchShowtimesForMovie,
   holdSeatsAtomic,
   releaseMySeatHolds,
 } from '../../services/bookingService';
@@ -73,9 +75,12 @@ export default function SeatSelectionPage() {
 
   const [context, setContext] = useState(null);
   const [seats, setSeats] = useState([]);
+  const [siblingShowtimes, setSiblingShowtimes] = useState([]);
   const [selectedKeys, setSelectedKeys] = useState([]);
   const [focusedSeatKey, setFocusedSeatKey] = useState(null);
-  const [viewMode, setViewMode] = useState('3d'); // '3d' | '2d'
+  const [viewMode, setViewMode] = useState(
+    !isPreviewMode && initialViewParam !== 'seat' && initialViewParam !== '3d' ? '2d' : '3d'
+  ); // '3d' | '2d'
   const [cameraMode, setCameraMode] = useState(
     initialViewParam === 'seat' ? 'seatView' : 'overview'
   ); // 'overview' | 'focus' | 'seatView'
@@ -199,11 +204,18 @@ export default function SeatSelectionPage() {
           cinema: stCtx.cinema,
           hall: stCtx.hall,
           movie: stCtx.movie,
+          startsAt: stCtx.startsAt,
+          eventLabel: stCtx.eventLabel,
           currencyCode: stCtx.currencyCode,
           currencyExponent: stCtx.currencyExponent,
           isDemo: Boolean(stCtx.cinema?.is_demo_venue || stCtx.cinema?.brand?.is_demo_reference),
         });
         setSeats(seatRows);
+        if (stCtx.movie?.id) {
+          fetchShowtimesForMovie(stCtx.movie.id)
+            .then((rows) => setSiblingShowtimes(Array.isArray(rows) ? rows : []))
+            .catch(() => setSiblingShowtimes([]));
+        }
         const preHeldKeys = seatRows
           .filter((s) => s.is_held_by_me && s.effective_state === 'held')
           .map(getSeatKey);
@@ -413,11 +425,39 @@ export default function SeatSelectionPage() {
   const activeSeatObj = seats.find((s) => getSeatKey(s) === (focusedSeatKey || selectedKeys[0]));
   const holdTimer = myHoldExpiry ? formatCountdown(myHoldExpiry, nowMs) : '';
 
+  if (effectiveViewMode === '2d') {
+    return (
+      <CinemaBookingStudio2D
+        context={context}
+        seats={seats}
+        selectedKeys={selectedKeys}
+        summary={summary}
+        siblingShowtimes={siblingShowtimes}
+        activeShowtimeId={showtimeId}
+        mode={mode}
+        isPreviewMode={isPreviewMode}
+        webglFailed={webglFailed}
+        holdTimer={holdTimer}
+        actionBusy={actionBusy}
+        actionError={actionError}
+        backHref={backHref}
+        onToggleSeat={handleToggleSeat}
+        onSwitchShowtime={(nextId) => {
+          const targetSlug = context?.movie?.slug || slug || 'movie';
+          navigate(buildSeatSelectionPath(targetSlug, nextId), { replace: true });
+        }}
+        onSwitchTo3D={() => setViewMode('3d')}
+        onHoldAndContinue={handleHoldAndContinue}
+        onReleaseMyHolds={handleReleaseMyHolds}
+        onDismissError={() => setActionError(null)}
+      />
+    );
+  }
+
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#090707] text-white">
       {/* Main Interactive Viewport (100% fullscreen matching cinema ticketing.mp4) */}
-      {effectiveViewMode === '3d' ? (
-        <Suspense
+      <Suspense
           fallback={
             <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#090707]">
               <Loader2 size={26} className="animate-spin text-amber-400" />
@@ -456,19 +496,6 @@ export default function SeatSelectionPage() {
             }}
           />
         </Suspense>
-      ) : (
-        <div className="h-full w-full overflow-y-auto px-3 pb-64 pt-20 sm:px-6 sm:pt-24">
-          <CinemaSeatMap2D
-            seats={seats}
-            hall={context.hall}
-            selectedIds={selectedKeys}
-            mode={mode}
-            currencyCode={context.currencyCode}
-            currencyExponent={context.currencyExponent}
-            onToggleSeat={handleToggleSeat}
-          />
-        </div>
-      )}
 
       {/* Minimal Floating Top Bar */}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-wrap items-start justify-between gap-2 p-3 sm:p-5">
