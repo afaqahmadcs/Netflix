@@ -2,3 +2,7 @@
 # Explicit JWT verification for the authenticated-only NETFLIX AI companion.
 [functions.ai-chat]
 verify_jwt = true
+
+# Explicit JWT verification for admin-only YouTube Data API v3 trailer verification.
+[functions.youtube-verify]
+verify_jwt = true
