@@ -49,3 +49,4 @@ fetch_netflix.mjs
 fetch_cast.mjs
 fetch_backdrops.mjs
 fetch_batch4_tmdb.mjs
+supabase/.temp/
