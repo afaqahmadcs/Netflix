@@ -128,8 +128,8 @@ export default function MobileDetailsView({ title, related = [] }) {
 
   return (
     <div className="flex w-full flex-col bg-[#000000] pb-36 text-white md:hidden">
-      {/* Pure Mobile Back Bar (matches Image 3 — zero global hamburger navbar!) */}
-      <div className="sticky top-0 z-30 flex h-12 items-center justify-between bg-gradient-to-b from-black/95 to-black/70 px-3">
+      {/* Pure Mobile Back Bar (opaque backdrop blur keeps text readable while scrolling) */}
+      <div className="sticky top-0 z-30 flex h-12 items-center justify-between border-b border-white/[0.06] bg-[#0a0a0a]/92 px-3 backdrop-blur-md">
         <button
           type="button"
           onClick={() => navigate(-1)}

@@ -540,7 +540,7 @@ export default function CustomerLayout() {
       </main>
 
       {/* Restrained Netflix-style Footer (zero booking links / zero PKR stamp) */}
-      <footer id="footer" className="mt-auto border-t border-white/[0.06] bg-[#141414] px-[4%] pb-28 pt-14 text-[#808080] md:pb-10 print:hidden">
+      <footer id="footer" className="mt-auto border-t border-white/[0.06] bg-[#141414] px-[4%] pb-36 pt-14 text-[#808080] md:pb-16 print:hidden">
         <div className="mx-auto max-w-[1040px]">
           <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <Logo to={ROUTES.HOME} size="md" variant="footer" />

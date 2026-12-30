@@ -277,11 +277,11 @@ export function TicketStubBack({
 
           {/* Venue Details & Admission Terms */}
           <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5 text-[9.5px] text-[#d4d4d8]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-display text-[10px] font-black uppercase tracking-[0.2em] text-[#E50914]">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+              <span className="shrink-0 whitespace-nowrap font-display text-[9px] font-black uppercase tracking-[0.14em] text-[#E50914]">
                 Entry Pass · Back
               </span>
-              <span className="font-mono text-[8.5px] font-bold text-[#a1a1aa]">
+              <span className="shrink-0 whitespace-nowrap font-mono text-[8.5px] font-bold text-[#a1a1aa]">
                 {referenceCode}
               </span>
             </div>

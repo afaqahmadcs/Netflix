@@ -210,16 +210,26 @@ export default function CinemaSeatMap2D({
 
       {/* Per-Tier Price Range Legend */}
       <div className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11.5px] text-[#bcbcc2]">
-        {tierRanges.map((tr) => (
-          <span key={tr.tier} className="inline-flex items-center gap-1.5">
-            <span
-              className="h-3.5 w-3.5 rounded-t border border-white/25"
-              style={{ backgroundColor: tr.color }}
-            />
-            <span className="font-semibold text-white">{tr.label}:</span>
-            <span className="tabular-nums text-[#d4d4d8]">{formatRange(tr.min, tr.max)}</span>
-          </span>
-        ))}
+        {tierRanges.map((tr) => {
+          const swatchKey =
+            tr.tier === 'vip' || tr.tier === 'gold_class'
+              ? 'available_vip'
+              : tr.tier === 'suite' || tr.tier === 'premium'
+                ? 'available_premium'
+                : 'available_standard';
+          return (
+            <span key={tr.tier} className="inline-flex items-center gap-1.5">
+              <span
+                className={cn(
+                  'h-3.5 w-3.5 rounded-t border pointer-events-none',
+                  STATE_STYLES[swatchKey]
+                )}
+              />
+              <span className="font-semibold text-white">{tr.label}:</span>
+              <span className="tabular-nums text-[#d4d4d8]">{formatRange(tr.min, tr.max)}</span>
+            </span>
+          );
+        })}
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3.5 w-3.5 rounded-t border border-[#fbbf24] bg-[#f59e0b]" />
           Selected
