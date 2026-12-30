@@ -163,7 +163,7 @@ export default function AiChatPanel({
         </div>
       </header>
 
-      {/* Google Gemini Free Tier privacy disclosure */}
+      {/* AI privacy disclosure */}
       <AiPrivacyNotice
         expanded={privacyExpanded}
         onToggle={onTogglePrivacy}

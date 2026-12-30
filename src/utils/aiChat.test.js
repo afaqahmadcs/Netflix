@@ -224,6 +224,7 @@ test('mapAiError maps auth, config, rate-limit, quota, timeout, validation, and 
 
   const toolLimit = mapAiError({ status: 422, code: 'TOOL_ROUND_LIMIT' });
   assert.equal(toolLimit.retryable, false);
+  assert.match(toolLimit.message, /specific movie, cinema, city, or date/i);
 });
 
 test('mapAiError never leaks internal details on unknown or malformed inputs', () => {

@@ -453,7 +453,7 @@ export function mapAiError(error) {
     return {
       code,
       status: status ?? 422,
-      message: 'That question needed too many lookups. Please ask something more specific.',
+      message: 'That request was too broad to look up in one step. Try naming a specific movie, cinema, city, or date.',
       retryable: false,
       requiresAuth: false,
       retryAfterSec: null,
