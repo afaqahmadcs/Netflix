@@ -8,7 +8,266 @@ const REASON_LABELS = {
   embed_disabled: 'Embedding disabled by uploader',
   video_not_found: 'Video not found or deleted',
   ambiguous_metadata: 'Incomplete YouTube status (kept unchanged)',
+  privacy_unlisted: 'Unlisted video (direct embed may still work — manual review)',
 };
+
+const MISMATCH_CONTENT_RE =
+  /\b(bible lesson|opening theme|theme song|dvd\s*&\s*vhs|vhs commercial|commercial|kids favorite songs)\b/i;
+
+const KNOWN_OFFICIAL_CHANNEL_RE =
+  /\b(netflix|prime video|hbo|max|disney|sony|warner|universal|paramount|lionsgate|crunchyroll|aniplex|tms|viz|vizmedia|bbc|hotstar|jiostudios|jiohotstar|applause|youtube movies|fox|foxconnect|fx|amc|showtime|apple|hulu|peacock|cartoon network|marvel|dc|a24|searchlight|focus|mgm|columbia|dreamworks|pixar|illumination|toho|ghibli|kadokawa|muse|shonen|funimation|adult swim|cbs|nbc|abc|pbs|nat geo|national geographic|history|discovery|syfy|starz|tnt|tbs|usa network|channel 4|itv|sky|tubi|pluto|rotten tomatoes|fandango|ign|imdb|kino|mubi|neon|ifc|yash raj|dharma|red chillies|t-series|zee|eros|balaji|tips|pen|excel|maddock|geo|ary|hum|harpal|official|studio|studios|pictures|films|entertainment|media|saga|imax|lego)\b/i;
+
+const TITLE_STOP_WORDS = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'from',
+  'into',
+  'your',
+  'our',
+  'that',
+  'this',
+  'season',
+  'part',
+  'official',
+  'trailer',
+  'teaser',
+  'movie',
+  'series',
+  'film',
+  'netflix',
+  'hd',
+  '4k',
+  'new',
+  'special',
+  'edition',
+]);
+
+export const VERIFY_PRESERVATION_NOTICE =
+  'Verification updates trailer status only. Existing YouTube embed links and movie associations are preserved.';
+
+function extractAsciiTokens(text) {
+  return String(text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((word) => word.length >= 3 && !TITLE_STOP_WORDS.has(word));
+}
+
+function hasPromoEmoji(text) {
+  // Ignore trademark/copyright symbols such as ® ™ © so legit studio titles pass cleanly.
+  const stripped = String(text || '').replace(/[®™©]/g, '');
+  return /\p{Extended_Pictographic}/u.test(stripped);
+}
+
+export function isUnlistedResult(row) {
+  return Boolean(row && row.reason === 'privacy_unlisted');
+}
+
+export function hasRegionRestriction(row) {
+  const reg = row?.region_restriction;
+  return Boolean(
+    reg &&
+      ((Array.isArray(reg.blocked) && reg.blocked.length > 0) ||
+        (Array.isArray(reg.allowed) && reg.allowed.length > 0))
+  );
+}
+
+export function isErrorOrInconclusiveRow(row) {
+  if (!row || typeof row !== 'object') return true;
+  return Boolean(
+    row.update_error ||
+      row.api_error ||
+      row.reason === 'ambiguous_metadata' ||
+      row.would_update !== true ||
+      !['embeddable', 'restricted', 'unavailable'].includes(row.next_status)
+  );
+}
+
+/**
+ * Guard ensuring API errors, inconclusive results, and invalid statuses are never applied.
+ */
+export function canSafelyApplyRow(row) {
+  return !isErrorOrInconclusiveRow(row) && typeof row.id === 'string' && Boolean(row.id.trim());
+}
+
+/**
+ * Conservative manual-review detector (never modifies DB titles or marks anything Official).
+ * Flags unlisted videos, clear non-trailer content, suspicious personal uploaders, and mismatches.
+ */
+export function assessManualReview(row, localTrailer = null) {
+  if (!row || typeof row !== 'object') {
+    return { needsReview: true, isUnlisted: false, reasons: ['Missing verification result'] };
+  }
+
+  const reasons = [];
+  const unlisted = isUnlistedResult(row);
+  if (unlisted) {
+    reasons.push('Unlisted video — direct embed may still work; kept for manual review');
+  }
+
+  const ytTitle = typeof row.yt_title === 'string' ? row.yt_title.trim() : '';
+  const channelTitle = typeof row.channel_title === 'string' ? row.channel_title.trim() : '';
+  const movieTitle = String(localTrailer?.movie?.title || localTrailer?.title || '').trim();
+
+  if (ytTitle && MISMATCH_CONTENT_RE.test(ytTitle)) {
+    reasons.push('YouTube title suggests non-trailer or unrelated content');
+  }
+
+  if (ytTitle && hasPromoEmoji(ytTitle) && !KNOWN_OFFICIAL_CHANNEL_RE.test(channelTitle)) {
+    reasons.push('Promotional emoji in title from unverified uploader — verify channel relevance');
+  }
+
+  if (movieTitle && channelTitle && !KNOWN_OFFICIAL_CHANNEL_RE.test(channelTitle)) {
+    const chNorm = channelTitle.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const movieNorm = movieTitle.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (movieNorm.length >= 4 && chNorm.includes(movieNorm) && chNorm !== movieNorm) {
+      reasons.push('Uploader channel appears personal/unofficial — verify relevance');
+    }
+  }
+
+  if (movieTitle && ytTitle) {
+    const movieTokens = extractAsciiTokens(movieTitle);
+    const ytTokens = extractAsciiTokens(ytTitle);
+    if (movieTokens.length >= 2 && ytTokens.length >= 2) {
+      const ytSet = new Set(ytTokens);
+      const overlap = movieTokens.filter((t) => ytSet.has(t)).length;
+      if (overlap === 0) {
+        reasons.push('Low title match with catalog title — verify this is the right video');
+      }
+    }
+  }
+
+  return {
+    needsReview: reasons.length > 0,
+    isUnlisted: unlisted,
+    reasons,
+  };
+}
+
+export function isEligibleThumbnailSync(row, localTrailer) {
+  if (!row || !localTrailer) return false;
+  if (typeof row.thumbnail_url !== 'string' || !/^https:\/\/(i|i9|img)\.ytimg\.com\//i.test(row.thumbnail_url)) {
+    return false;
+  }
+  return !localTrailer.thumbnail_url || /maxresdefault\.jpg/i.test(localTrailer.thumbnail_url);
+}
+
+/**
+ * Default approved IDs exclude API errors, inconclusive results, unlisted videos, and
+ * manual-review items so admins never accidentally hide or approve questionable embeds.
+ */
+export function buildDefaultApprovedIds(results = [], trailerById = null) {
+  const approved = [];
+  for (const row of Array.isArray(results) ? results : []) {
+    if (!canSafelyApplyRow(row)) continue;
+    const local = trailerById?.get?.(row.id) || null;
+    const review = assessManualReview(row, local);
+    if (review.isUnlisted || review.needsReview) continue;
+    approved.push(row.id.trim());
+  }
+  return [...new Set(approved)];
+}
+
+/**
+ * Filter preview results by category chip.
+ */
+export function filterVerifyResults(results = [], filterKey = 'all', trailerById = null) {
+  const list = Array.isArray(results) ? results : [];
+  if (!filterKey || filterKey === 'all') return list;
+  return list.filter((row) => {
+    const local = trailerById?.get?.(row.id) || null;
+    const review = assessManualReview(row, local);
+    switch (filterKey) {
+      case 'embeddable':
+        return row?.next_status === 'embeddable' && !isErrorOrInconclusiveRow(row);
+      case 'unavailable':
+        return row?.next_status === 'unavailable' && !review.isUnlisted;
+      case 'region_restricted':
+        return hasRegionRestriction(row);
+      case 'unlisted':
+        return review.isUnlisted;
+      case 'manual_review':
+        return review.needsReview;
+      case 'errors':
+        return isErrorOrInconclusiveRow(row);
+      default:
+        return true;
+    }
+  });
+}
+
+/**
+ * Compute explicit pre-Apply confirmation counts with status and thumbnail updates separated.
+ */
+export function buildApprovalConfirmationSummary({
+  summary,
+  approvedIds = [],
+  trailerById = null,
+  syncThumbnail = false,
+} = {}) {
+  const results = Array.isArray(summary?.results) ? summary.results : [];
+  const allowedSet = new Set(
+    (Array.isArray(approvedIds) ? approvedIds : []).filter((id) => typeof id === 'string' && id.trim())
+  );
+
+  const approvedRows = [];
+  let statusChangeCount = 0;
+  let manualReviewCount = 0;
+  let unlistedCount = 0;
+  let errorCount = 0;
+  let thumbnailChangeCount = 0;
+
+  for (const row of results) {
+    if (!row || typeof row !== 'object') continue;
+    const local = trailerById?.get?.(row.id) || null;
+    const review = assessManualReview(row, local);
+    if (review.needsReview) manualReviewCount += 1;
+    if (review.isUnlisted) unlistedCount += 1;
+    if (isErrorOrInconclusiveRow(row)) errorCount += 1;
+
+    if (allowedSet.has(row.id) && canSafelyApplyRow(row)) {
+      approvedRows.push(row);
+      if (row.next_status !== row.prev_status) statusChangeCount += 1;
+      if (syncThumbnail && isEligibleThumbnailSync(row, local)) {
+        thumbnailChangeCount += 1;
+      }
+    }
+  }
+
+  return {
+    totalChecked: results.length,
+    selectedCount: approvedRows.length,
+    excludedCount: Math.max(0, results.length - approvedRows.length),
+    statusChangeCount,
+    existingUrlsPreservedCount: results.length,
+    manualReviewCount,
+    unlistedCount,
+    errorCount,
+    thumbnailChangeCount,
+    approvedTransitions: approvedRows.map((row) => ({
+      id: row.id,
+      prevStatus: row.prev_status,
+      nextStatus: row.next_status,
+      reason: row.reason,
+      thumbnailUrl: row.thumbnail_url || null,
+    })),
+  };
+}
+
+/**
+ * Resolve the preserved watch/embed link for display without altering stored metadata.
+ */
+export function resolvePreservedYouTubeUrl(row, localTrailer = null) {
+  if (localTrailer?.youtube_url && /^https?:\/\//i.test(localTrailer.youtube_url)) {
+    return localTrailer.youtube_url.trim();
+  }
+  const vid = (localTrailer?.youtube_video_id || row?.youtube_video_id || '').trim();
+  return vid ? `https://www.youtube.com/watch?v=${vid}` : null;
+}
 
 export function formatVerifyReason(reason) {
   if (!reason || typeof reason !== 'string') return 'Checked';

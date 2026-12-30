@@ -214,43 +214,76 @@ export default function AdminTrailersPage() {
     [isAdmin, selectedIds, trailers, verifyForce, verifySyncThumb]
   );
 
-  const handleApplyVerifiedUpdates = async () => {
-    if (!isAdmin || !verifySummary?.dryRun || verifySummary.applicableIds.length === 0) return;
+  const handleApplyVerifiedUpdates = async ({
+    approvedIds = [],
+    approvedTransitions = [],
+    applyThumbnails = false,
+  } = {}) => {
+    if (!isAdmin || !verifySummary?.dryRun) return;
+    const transitionMap = new Map(
+      (Array.isArray(approvedTransitions) ? approvedTransitions : []).map((t) => [t.id, t])
+    );
+    const idsToApply = (Array.isArray(approvedIds) ? approvedIds : []).filter((id) =>
+      transitionMap.has(id)
+    );
+    if (idsToApply.length === 0) return;
+
     setVerifyApplying(true);
     setVerifyError(null);
 
-    const batches = splitIntoVerifyBatches(verifySummary.applicableIds);
-    const appliedSummaries = [];
-    for (let i = 0; i < batches.length; i += 1) {
-      if (i > 0) {
-        await new Promise((r) => window.setTimeout(r, 10_500));
-      }
-      const res = await verifyTrailersWithYouTube({
-        mode: 'selected',
-        trailerIds: batches[i],
-        dryRun: false,
-        force: verifyForce,
-        syncThumbnail: verifySyncThumb,
-      });
+    // Status-only updates via caller JWT + RLS (`updateAdminTrailer`).
+    // Explicitly preserves youtube_url, youtube_video_id, movie_id, title, trailer_type,
+    // is_active, is_primary, display_order, and never updates thumbnail_url unless
+    // separately approved.
+    let updatedCount = 0;
+    const updatedResults = [];
+    const failedIds = [];
 
-      if (res.error) {
-        setVerifyApplying(false);
-        setVerifyError(res.error);
-        if (appliedSummaries.length > 0) {
-          setVerifySummary(mergeVerifySummaries(appliedSummaries));
-          await loadData();
-        }
-        return;
+    for (const row of verifySummary.results || []) {
+      const approved = transitionMap.get(row.id);
+      if (!approved) {
+        updatedResults.push(row);
+        continue;
       }
-      appliedSummaries.push(res.data);
+
+      const patch = { embed_status: approved.nextStatus };
+      const local = trailerById.get(row.id);
+      if (
+        applyThumbnails &&
+        approved.thumbnailUrl &&
+        /^https:\/\/(i|i9|img)\.ytimg\.com\//i.test(approved.thumbnailUrl) &&
+        (!local?.thumbnail_url || /maxresdefault\.jpg/i.test(local.thumbnail_url))
+      ) {
+        patch.thumbnail_url = approved.thumbnailUrl;
+      }
+
+      const { error: updErr } = await updateAdminTrailer(row.id, patch);
+      if (updErr) {
+        failedIds.push(row.id);
+        updatedResults.push({ ...row, updated: false, update_error: updErr.message || 'update_failed' });
+      } else {
+        updatedCount += 1;
+        updatedResults.push({ ...row, updated: true, update_error: null });
+      }
     }
 
-    const merged = mergeVerifySummaries(appliedSummaries);
     setVerifyApplying(false);
-    setVerifySummary(merged);
-    setSuccessMsg(
-      `Applied YouTube verification updates to ${merged.updated} ${merged.updated === 1 ? 'trailer' : 'trailers'}.`
-    );
+    setVerifySummary({
+      ...verifySummary,
+      dryRun: false,
+      updated: updatedCount,
+      results: updatedResults,
+    });
+    if (failedIds.length > 0) {
+      setVerifyError({
+        code: 'PARTIAL_UPDATE_ERROR',
+        message: `Updated ${updatedCount} trailers; ${failedIds.length} failed without altering existing embed URLs.`,
+      });
+    } else {
+      setSuccessMsg(
+        `Applied status-only updates to ${updatedCount} ${updatedCount === 1 ? 'trailer' : 'trailers'}. Existing YouTube embed links and movie associations were preserved.`
+      );
+    }
     setSelectedIds([]);
     await loadData();
   };
