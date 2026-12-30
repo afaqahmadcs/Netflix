@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  CheckCircle2,
   ExternalLink,
   Film,
   Loader2,
@@ -9,16 +10,26 @@ import {
   Play,
   RefreshCw,
   Search,
+  ShieldCheck,
   Star,
   Trash2,
   X,
 } from 'lucide-react';
+import TrailerVerifyPreviewModal from '../../components/admin/TrailerVerifyPreviewModal';
+import { useEngagement } from '../../context/EngagementContext';
 import {
   deleteAdminTrailer,
   fetchAdminTrailers,
   fetchEmbedStatusBreakdown,
   updateAdminTrailer,
 } from '../../services/adminService';
+import { verifyTrailersWithYouTube } from '../../services/youtubeVerifyService';
+import {
+  YOUTUBE_VERIFY_MAX_BATCH,
+  mergeVerifySummaries,
+  pruneSelectionToVisible,
+  splitIntoVerifyBatches,
+} from '../../utils/youtubeVerify';
 import { buildAdminMovieEditPath } from '../../routes/routePaths';
 import {
   buildYouTubeEmbedUrl,
@@ -35,15 +46,29 @@ const STATUS_OPTIONS = [
 ];
 
 export default function AdminTrailersPage() {
+  const { isAdmin } = useEngagement();
   const [trailers, setTrailers] = useState([]);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
 
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [previewTrailer, setPreviewTrailer] = useState(null);
+
+  // Batch YouTube verification state
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const [verifyMode, setVerifyMode] = useState('unverified');
+  const [verifyLoading, setVerifyLoading] = useState(false);
+  const [verifyProgress, setVerifyProgress] = useState('');
+  const [verifyApplying, setVerifyApplying] = useState(false);
+  const [verifyError, setVerifyError] = useState(null);
+  const [verifySummary, setVerifySummary] = useState(null);
+  const [verifyForce, setVerifyForce] = useState(false);
+  const [verifySyncThumb, setVerifySyncThumb] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -72,6 +97,163 @@ export default function AdminTrailersPage() {
         t.movie?.title?.toLowerCase().includes(q)
     );
   }, [trailers, search]);
+
+  const trailerById = useMemo(() => {
+    const map = new Map();
+    for (const t of trailers) map.set(t.id, t);
+    return map;
+  }, [trailers]);
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const visibleIds = useMemo(
+    () => filtered.slice(0, YOUTUBE_VERIFY_MAX_BATCH).map((t) => t.id),
+    [filtered]
+  );
+  const allVisibleSelected =
+    visibleIds.length > 0 && visibleIds.every((id) => selectedSet.has(id));
+
+  // Prune stale selections when filters or search change
+  useEffect(() => {
+    const filteredIds = filtered.map((t) => t.id);
+    setSelectedIds((prev) => {
+      const pruned = pruneSelectionToVisible(prev, filteredIds);
+      return pruned.length === prev.length ? prev : pruned;
+    });
+  }, [filtered]);
+
+  const toggleSelectRow = (id) => {
+    setError('');
+    setSelectedIds((prev) => {
+      if (prev.includes(id)) return prev.filter((item) => item !== id);
+      if (prev.length >= YOUTUBE_VERIFY_MAX_BATCH) {
+        setError(`You can select up to ${YOUTUBE_VERIFY_MAX_BATCH} trailers per verification batch.`);
+        return prev;
+      }
+      return [...prev, id];
+    });
+  };
+
+  const toggleSelectVisible = () => {
+    setError('');
+    if (allVisibleSelected) {
+      setSelectedIds([]);
+      return;
+    }
+    setSelectedIds(visibleIds);
+  };
+
+  const runDryRunPreview = useCallback(
+    async (mode, { force = verifyForce, syncThumbnail = verifySyncThumb } = {}) => {
+      if (!isAdmin) return;
+      setVerifyMode(mode);
+      setVerifyOpen(true);
+      setVerifyLoading(true);
+      setVerifyProgress('');
+      setVerifyError(null);
+      setVerifySummary(null);
+      setSuccessMsg('');
+
+      const targetIds =
+        mode === 'selected'
+          ? selectedIds
+          : trailers
+              .filter((t) => t.is_active && t.embed_status === 'unverified')
+              .map((t) => t.id);
+
+      const batches =
+        mode === 'selected'
+          ? splitIntoVerifyBatches(targetIds)
+          : targetIds.length > 0
+            ? splitIntoVerifyBatches(targetIds)
+            : [];
+
+      if (mode === 'unverified' && batches.length === 0) {
+        setVerifyLoading(false);
+        setVerifySummary(mergeVerifySummaries([]));
+        return;
+      }
+
+      const collected = [];
+      for (let i = 0; i < batches.length; i += 1) {
+        if (i > 0) {
+          setVerifyProgress(
+            `Batch ${i + 1} of ${batches.length} — waiting 10s backend cooldown before next dry-run…`
+          );
+          await new Promise((r) => window.setTimeout(r, 10_500));
+        }
+        setVerifyProgress(
+          batches.length > 1
+            ? `Checking batch ${i + 1} of ${batches.length} (${batches[i].length} trailers, dry-run)…`
+            : `Checking ${batches[i].length} ${batches[i].length === 1 ? 'trailer' : 'trailers'} in dry-run mode…`
+        );
+
+        const res = await verifyTrailersWithYouTube({
+          mode: 'selected',
+          trailerIds: batches[i],
+          dryRun: true,
+          force,
+          syncThumbnail,
+        });
+
+        if (res.error) {
+          setVerifyLoading(false);
+          setVerifyProgress('');
+          setVerifyError(res.error);
+          if (collected.length > 0) {
+            setVerifySummary(mergeVerifySummaries(collected));
+          }
+          return;
+        }
+        collected.push(res.data);
+      }
+
+      setVerifyLoading(false);
+      setVerifyProgress('');
+      setVerifySummary(mergeVerifySummaries(collected));
+    },
+    [isAdmin, selectedIds, trailers, verifyForce, verifySyncThumb]
+  );
+
+  const handleApplyVerifiedUpdates = async () => {
+    if (!isAdmin || !verifySummary?.dryRun || verifySummary.applicableIds.length === 0) return;
+    setVerifyApplying(true);
+    setVerifyError(null);
+
+    const batches = splitIntoVerifyBatches(verifySummary.applicableIds);
+    const appliedSummaries = [];
+    for (let i = 0; i < batches.length; i += 1) {
+      if (i > 0) {
+        await new Promise((r) => window.setTimeout(r, 10_500));
+      }
+      const res = await verifyTrailersWithYouTube({
+        mode: 'selected',
+        trailerIds: batches[i],
+        dryRun: false,
+        force: verifyForce,
+        syncThumbnail: verifySyncThumb,
+      });
+
+      if (res.error) {
+        setVerifyApplying(false);
+        setVerifyError(res.error);
+        if (appliedSummaries.length > 0) {
+          setVerifySummary(mergeVerifySummaries(appliedSummaries));
+          await loadData();
+        }
+        return;
+      }
+      appliedSummaries.push(res.data);
+    }
+
+    const merged = mergeVerifySummaries(appliedSummaries);
+    setVerifyApplying(false);
+    setVerifySummary(merged);
+    setSuccessMsg(
+      `Applied YouTube verification updates to ${merged.updated} ${merged.updated === 1 ? 'trailer' : 'trailers'}.`
+    );
+    setSelectedIds([]);
+    await loadData();
+  };
 
   const handleStatusChange = async (t, nextStatus) => {
     setBusyId(t.id);
@@ -122,14 +304,38 @@ export default function AdminTrailersPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={loadData}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.05] px-3.5 py-2 text-[13px] font-medium text-white hover:bg-white/10"
-        >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && (
+            <>
+              <button
+                type="button"
+                disabled={selectedIds.length === 0 || verifyLoading || verifyApplying}
+                onClick={() => runDryRunPreview('selected')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-white/12 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <ShieldCheck size={14} className="text-amber-300" />
+                Verify Selected{selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}
+              </button>
+              <button
+                type="button"
+                disabled={verifyLoading || verifyApplying}
+                onClick={() => runDryRunPreview('unverified')}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#E50914] px-3.5 py-2 text-[13px] font-bold text-white hover:bg-[#c11119] disabled:opacity-50"
+              >
+                <ShieldCheck size={14} />
+                Verify Unverified
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={loadData}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.05] px-3.5 py-2 text-[13px] font-medium text-white hover:bg-white/10"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {/* KPI Strip */}
@@ -181,6 +387,40 @@ export default function AdminTrailersPage() {
         </select>
       </div>
 
+      {selectedIds.length > 0 && isAdmin && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-950/30 px-4 py-2 text-[12.5px] text-amber-100">
+          <span>
+            <strong>{selectedIds.length}</strong>{' '}
+            {selectedIds.length === 1 ? 'trailer' : 'trailers'} selected (max{' '}
+            {YOUTUBE_VERIFY_MAX_BATCH} per batch).
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedIds([])}
+            className="text-[12px] font-semibold text-amber-200 underline hover:text-white"
+          >
+            Clear selection
+          </button>
+        </div>
+      )}
+
+      {successMsg && (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/35 bg-emerald-950/40 px-4 py-3 text-[13px] text-emerald-200">
+          <span className="inline-flex items-center gap-2">
+            <CheckCircle2 size={16} className="shrink-0" />
+            {successMsg}
+          </span>
+          <button
+            type="button"
+            onClick={() => setSuccessMsg('')}
+            aria-label="Dismiss success notice"
+            className="text-emerald-200 hover:text-white"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
       {error && (
         <div className="flex items-center gap-2 rounded-lg border border-red-500/35 bg-red-950/45 px-4 py-3 text-[13.5px] text-red-300">
           <AlertCircle size={16} />
@@ -194,6 +434,18 @@ export default function AdminTrailersPage() {
           <table className="w-full min-w-[820px] text-left text-[13px]">
             <thead className="border-b border-white/[0.08] bg-[#0b0e10] text-[11.5px] font-semibold uppercase tracking-wider text-[#9ca3af]">
               <tr>
+                {isAdmin && (
+                  <th className="w-10 px-3 py-3">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      disabled={visibleIds.length === 0}
+                      onChange={toggleSelectVisible}
+                      aria-label="Select visible trailers (up to 100)"
+                      className="h-4 w-4 rounded border-white/25 bg-[#0b0e10] accent-[#E50914]"
+                    />
+                  </th>
+                )}
                 <th className="px-4 py-3">Trailer</th>
                 <th className="px-4 py-3">Parent Title</th>
                 <th className="px-4 py-3">Video ID</th>
@@ -206,14 +458,14 @@ export default function AdminTrailersPage() {
               {loading ? (
                 Array.from({ length: 6 }).map((_, idx) => (
                   <tr key={idx}>
-                    <td colSpan={6} className="px-4 py-3.5">
+                    <td colSpan={isAdmin ? 7 : 6} className="px-4 py-3.5">
                       <div className="h-9 animate-pulse rounded-lg bg-white/[0.05]" />
                     </td>
                   </tr>
                 ))
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-[#9ca3af]">
+                  <td colSpan={isAdmin ? 7 : 6} className="px-4 py-12 text-center text-[#9ca3af]">
                     <Film size={28} className="mx-auto mb-2 text-[#52525b]" />
                     No matching trailers found.
                   </td>
@@ -224,6 +476,17 @@ export default function AdminTrailersPage() {
                   const statusMeta = STATUS_OPTIONS.find((s) => s.value === t.embed_status) || STATUS_OPTIONS[0];
                   return (
                     <tr key={t.id} className="hover:bg-white/[0.03]">
+                      {isAdmin && (
+                        <td className="px-3 py-3">
+                          <input
+                            type="checkbox"
+                            checked={selectedSet.has(t.id)}
+                            onChange={() => toggleSelectRow(t.id)}
+                            aria-label={`Select trailer ${t.title}`}
+                            className="h-4 w-4 rounded border-white/25 bg-[#0b0e10] accent-[#E50914]"
+                          />
+                        </td>
+                      )}
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <button
@@ -411,6 +674,28 @@ export default function AdminTrailersPage() {
             </div>
           </div>
         </div>
+      )}
+      {/* Dry-Run YouTube Verification Preview Modal */}
+      {isAdmin && (
+        <TrailerVerifyPreviewModal
+          open={verifyOpen}
+          mode={verifyMode}
+          summary={verifySummary}
+          loading={verifyLoading}
+          progressText={verifyProgress}
+          applying={verifyApplying}
+          error={verifyError}
+          force={verifyForce}
+          syncThumbnail={verifySyncThumb}
+          trailerById={trailerById}
+          onToggleForce={setVerifyForce}
+          onToggleSyncThumbnail={setVerifySyncThumb}
+          onRerunPreview={() =>
+            runDryRunPreview(verifyMode, { force: verifyForce, syncThumbnail: verifySyncThumb })
+          }
+          onApply={handleApplyVerifiedUpdates}
+          onClose={() => !verifyApplying && setVerifyOpen(false)}
+        />
       )}
     </div>
   );
