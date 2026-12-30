@@ -15,7 +15,7 @@ import { Button, EmptyState } from '../../components/common';
 import { TitleArtwork } from '../../components/customer';
 import TicketQrCode from '../../components/theaters/TicketQrCode';
 import TheaterCapabilityBadges from '../../components/theaters/TheaterCapabilityBadges';
-import { ROUTES } from '../../routes/routePaths';
+import { buildBookingTicketsPath, ROUTES } from '../../routes/routePaths';
 import { fetchBookingById } from '../../services/bookingService';
 import { formatMoneyMinor } from '../../utils/formatters';
 import { formatTierName } from '../../utils/seating';
@@ -393,11 +393,17 @@ export default function BookingConfirmationPage() {
               className="inline-flex h-10 items-center gap-2 rounded-md bg-white px-5 text-[13px] font-bold text-black transition-colors hover:bg-neutral-200"
             >
               <Printer size={14} />
-              Print / Save PDF Ticket
+              Print Receipt
             </button>
+            <Link
+              to={buildBookingTicketsPath(booking.id)}
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-[#E50914] px-5 text-[13px] font-bold text-white shadow-lg transition-colors hover:bg-[#c11119]"
+            >
+              <Ticket size={15} />
+              Separate 2-Sided Tickets ({itemizedSeats.length})
+            </Link>
             <Link to={ROUTES.MY_BOOKINGS}>
-              <Button variant="primary" size="md" className="rounded-md">
-                <Ticket size={15} />
+              <Button variant="secondary" size="md" className="rounded-md">
                 My Bookings
               </Button>
             </Link>

@@ -16,7 +16,7 @@ const MyNetflixPage = lazy(() => import('../pages/customer/MyNetflixPage'));
 const MovieDetailsPage = lazy(() => import('../pages/customer/MovieDetailsPage'));
 const SeatSelectionPage = lazy(() => import('../pages/customer/SeatSelectionPage'));
 const CheckoutPage = lazy(() => import('../pages/customer/CheckoutPage'));
-const BookingConfirmationPage = lazy(() => import('../pages/customer/BookingConfirmationPage'));
+const PrintableTicketsPage = lazy(() => import('../pages/customer/PrintableTicketsPage'));
 const AuthPage = lazy(() => import('../pages/customer/AuthPage'));
 const MyBookingsPage = lazy(() => import('../pages/customer/MyBookingsPage'));
 const ProfileSelectionPage = lazy(() => import('../pages/customer/ProfileSelectionPage'));
@@ -75,7 +75,8 @@ export default function AppRoutes() {
         <Route path={ROUTES.MY_NETFLIX} element={<MyNetflixPage />} />
         <Route path={ROUTES.MOVIE_DETAILS} element={<MovieDetailsPage />} />
         <Route path={ROUTES.CHECKOUT} element={<CheckoutPage />} />
-        <Route path={ROUTES.BOOKING_CONFIRMATION} element={<BookingConfirmationPage />} />
+        <Route path={ROUTES.BOOKING_CONFIRMATION} element={<PrintableTicketsPage />} />
+        <Route path={ROUTES.BOOKING_TICKETS} element={<PrintableTicketsPage />} />
         <Route path={ROUTES.MY_BOOKINGS} element={<MyBookingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

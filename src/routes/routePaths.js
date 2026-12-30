@@ -17,6 +17,7 @@ export const ROUTES = {
   SEAT_SELECTION: '/movies/:slug/seats',
   CHECKOUT: '/checkout',
   BOOKING_CONFIRMATION: '/booking/confirmation/:bookingId',
+  BOOKING_TICKETS: '/booking/tickets/:bookingId',
   AUTH: '/auth',
   LOGIN: '/login',
   REGISTER: '/register',
@@ -47,4 +48,5 @@ export const buildTheaterHallPreviewPath = (slug, hallId) => `/theaters/${slug}/
 export const buildSeatSelectionPath = (slug, showtimeId = '') =>
   showtimeId ? `/movies/${slug}/seats?showtime=${encodeURIComponent(showtimeId)}` : `/movies/${slug}/seats`;
 export const buildBookingConfirmationPath = (bookingId) => `/booking/confirmation/${bookingId}`;
+export const buildBookingTicketsPath = (bookingId) => `/booking/tickets/${bookingId}`;
 export const buildAdminMovieEditPath = (id) => `/admin/movies/${id}/edit`;

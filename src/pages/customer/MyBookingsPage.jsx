@@ -12,9 +12,13 @@ import {
 } from 'lucide-react';
 import { Button, EmptyState } from '../../components/common';
 import { TitleArtwork } from '../../components/customer';
+import NetflixCinemaTicketStubs from '../../components/theaters/NetflixCinemaTicketStub';
 import TicketQrCode from '../../components/theaters/TicketQrCode';
 import { useEngagement } from '../../context/EngagementContext';
-import { buildBookingConfirmationPath, ROUTES } from '../../routes/routePaths';
+import {
+  buildBookingTicketsPath,
+  ROUTES,
+} from '../../routes/routePaths';
 import {
   cancelBookingAtomic,
   fetchBookingById,
@@ -248,9 +252,10 @@ export default function MyBookingsPage() {
                       Details
                       {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                     </button>
-                    <Link to={buildBookingConfirmationPath(b.id)}>
-                      <Button variant="secondary" size="sm">
-                        Full Ticket
+                    <Link to={buildBookingTicketsPath(b.id)}>
+                      <Button variant="primary" size="sm">
+                        <Ticket size={13} />
+                        Print Ticket
                       </Button>
                     </Link>
                     {b.status === 'confirmed' && (
@@ -280,6 +285,21 @@ export default function MyBookingsPage() {
                         Loading itemized booking details…
                       </div>
                     ) : (
+                      <div className="space-y-5">
+                        {itemizedSeats.length > 0 && (
+                          <NetflixCinemaTicketStubs
+                            movie={b.showtime?.movie}
+                            cinemaName={b.showtime?.hall?.cinema?.name || 'Cinema'}
+                            hallName={b.showtime?.hall?.name || ''}
+                            showDateLabel={formatBookingDate(b.showtime?.starts_at, tz)}
+                            referenceCode={b.reference_code}
+                            seats={itemizedSeats}
+                            currencyCode={full.currency_code}
+                            currencyExponent={exp}
+                            isSimulated={Boolean(b.payments?.[0]?.is_simulated)}
+                            compact
+                          />
+                        )}
                       <div className="grid grid-cols-1 gap-6 sm:grid-cols-[1fr_auto] sm:items-center">
                         <div className="space-y-2.5 text-[12.5px]">
                           <p className="font-bold uppercase tracking-wider text-[#a1a1aa]">
@@ -310,6 +330,7 @@ export default function MyBookingsPage() {
                         {full.ticket_qr_token && (
                           <TicketQrCode value={full.ticket_qr_token} size={116} />
                         )}
+                      </div>
                       </div>
                     )}
                   </div>
