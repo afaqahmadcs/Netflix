@@ -27,6 +27,11 @@ import {
   X,
 } from 'lucide-react';
 import { Logo } from '../../components/common';
+import PlanComparisonPanel, {
+  MEMBERSHIP_PLANS,
+  getSavedPreviewPlanId,
+  savePreviewPlanId,
+} from '../../components/customer/PlanComparisonPanel';
 import ProfileAvatar from '../../components/customer/ProfileAvatar';
 import { useEngagement } from '../../context/EngagementContext';
 import { supabase } from '../../lib/supabaseClient';
@@ -80,17 +85,20 @@ function detectDeviceSummary() {
   return { os, browser };
 }
 
-function LightModal({ title, onClose, children }) {
+function LightModal({ title, onClose, wide = false, children }) {
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-lg rounded-xl border border-black/10 bg-white p-6 text-[#141414] shadow-2xl"
+        className={cn(
+          'relative max-h-[90vh] w-full overflow-y-auto rounded-xl border border-black/10 bg-white p-6 text-[#141414] shadow-2xl',
+          wide ? 'max-w-3xl' : 'max-w-lg'
+        )}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between gap-4 border-b border-black/10 pb-3">
@@ -174,6 +182,24 @@ export default function AccountPage() {
   const [profiles, setProfiles] = useState(() => getProfiles(userId));
   const [activeProfile, setActiveProfile] = useState(() => getActiveProfileObject(userId));
   const [prefs, setPrefs] = useState(() => getViewerPrefs());
+  const [previewPlanId, setPreviewPlanId] = useState(() => getSavedPreviewPlanId(userId));
+  const currentPlan = useMemo(
+    () => MEMBERSHIP_PLANS.find((p) => p.id === previewPlanId) || MEMBERSHIP_PLANS[0],
+    [previewPlanId]
+  );
+
+  useEffect(() => {
+    setPreviewPlanId(getSavedPreviewPlanId(userId));
+  }, [userId]);
+
+  const handleSelectPreviewPlan = (planId) => {
+    setPreviewPlanId(planId);
+    savePreviewPlanId(userId, planId);
+    const chosen = MEMBERSHIP_PLANS.find((p) => p.id === planId);
+    if (chosen) {
+      setStatusMsg(`Preview membership updated to ${chosen.name} (local preference only — no charge).`);
+    }
+  };
 
   const [profileRecord, setProfileRecord] = useState(null);
   const [modal, setModal] = useState(null); // string | { type, profile }
@@ -541,10 +567,10 @@ export default function AccountPage() {
                       {memberSinceText}
                     </span>
                     <h2 className="mt-3 text-[18px] font-bold text-[#141414]">
-                      Discovery Plan
+                      {currentPlan.name} Plan
                     </h2>
                     <p className="mt-1 text-[13.5px] text-[#555]">
-                      Free academic access · YouTube trailers &amp; catalog browsing
+                      {currentPlan.resolution} · {currentPlan.monthlyLabel} (no real billing)
                     </p>
                     <p className="mt-1 text-[12.5px] text-[#737373]">
                       Account: <strong className="text-[#262626]">{user?.email}</strong>
@@ -631,9 +657,17 @@ export default function AccountPage() {
                 <div className="mt-4 overflow-hidden rounded-xl border border-black/15 bg-white shadow-sm">
                   <div className="h-1.5 w-full bg-gradient-to-r from-[#1d4ed8] via-[#7e22ce] to-[#e50914]" />
                   <div className="p-5">
-                    <h2 className="text-[18px] font-bold text-[#141414]">Discovery Plan</h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-[18px] font-bold text-[#141414]">
+                        {currentPlan.name} Plan
+                      </h2>
+                      <PillBadge tone={currentPlan.id === 'discovery' ? 'neutral' : 'blue'}>
+                        {currentPlan.badge}
+                      </PillBadge>
+                    </div>
                     <p className="mt-1 text-[13.5px] text-[#555]">
-                      Full trailer discovery, My List sync, likes, watch history, and up to 5 viewer profiles — free with no billing required.
+                      {currentPlan.resolution} · {currentPlan.profiles}. Full trailer discovery,
+                      watchlist, reviews, and up to 5 profiles — no billing required.
                     </p>
                   </div>
                   <div className="divide-y divide-black/10 border-t border-black/10">
@@ -1272,8 +1306,9 @@ export default function AccountPage() {
 
       {['change-plan', 'payment-info', 'extra-member', 'transfer', 'redeem', 'history', 'email-info', 'downloads-info', 'delete-account'].includes(modal) && (
         <LightModal
+          wide={modal === 'change-plan'}
           title={{
-            'change-plan': 'Discovery Plan Details',
+            'change-plan': 'Compare Membership Plans',
             'payment-info': 'Payment Method',
             'extra-member': 'Household Viewer Profiles',
             transfer: 'Transfer a Profile',
@@ -1287,9 +1322,10 @@ export default function AccountPage() {
         >
           <div className="space-y-4 text-[14px] text-[#3f3f46]">
             {modal === 'change-plan' && (
-              <p>
-                You are currently on the <strong>Discovery Plan (Free Academic Access)</strong>. Paid subscription tiers are disabled because this platform embeds YouTube trailers only and does not process real charges.
-              </p>
+              <PlanComparisonPanel
+                selectedPlanId={previewPlanId}
+                onSelectPlan={handleSelectPreviewPlan}
+              />
             )}
             {modal === 'payment-info' && (
               <p>
