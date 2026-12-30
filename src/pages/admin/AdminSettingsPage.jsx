@@ -13,7 +13,7 @@ export default function AdminSettingsPage() {
       <EmptyState
         icon={Settings}
         title="Admin Settings — Coming Soon"
-        description="System configuration, payment gateways (PKR / Rs), notification rules, and staff permissions are planned for a future release. This placeholder preserves the Stitch admin sidebar navigation."
+        description="System configuration, payment gateways, notification rules, and staff permissions are planned for a future release. These administrative settings are not available yet."
         action={
           <Link to={ROUTES.ADMIN_DASHBOARD}>
             <Button variant="primary">Back to Dashboard</Button>

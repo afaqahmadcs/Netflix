@@ -6,7 +6,7 @@ import {
   Calendar,
   Clock,
   CreditCard,
-  FlaskConical,
+  Info,
   Loader2,
   MapPin,
   ShieldCheck,
@@ -226,14 +226,14 @@ export default function CheckoutPage() {
         Back to Seat Selection
       </Link>
 
-      {/* Honest Demo / Simulated Payment Banner */}
+      {/* Honest Simulated Checkout Notice */}
       <div className="mb-6 flex items-start gap-3 rounded-[14px] border border-amber-400/35 bg-amber-500/12 px-4 py-3.5 text-[13px] text-amber-100">
-        <FlaskConical size={17} className="mt-0.5 shrink-0 text-amber-300" />
+        <Info size={17} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />
         <div>
-          <p className="font-bold">Demo / Simulated Payment — No Real Charge</p>
+          <p className="font-bold">Simulated Checkout — No Real Charge</p>
           <p className="mt-0.5 text-[12px] text-amber-100/80">
-            This transaction uses Migration 006&apos;s atomic booking RPC with simulated payment
-            recording. No card or wallet will be charged.
+            Payment is currently simulated for preview purposes. No card, bank account, or mobile
+            wallet will be charged.
           </p>
         </div>
       </div>
@@ -324,7 +324,7 @@ export default function CheckoutPage() {
 
         <div className="space-y-2.5">
           <p className="text-[12px] font-bold uppercase tracking-wider text-[#a1a1aa]">
-            Simulated Payment Method
+            Payment Method (Simulated)
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {SIMULATED_METHODS.map((m) => (

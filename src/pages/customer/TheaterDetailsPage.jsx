@@ -8,8 +8,8 @@ import {
   Clock,
   ExternalLink,
   Eye,
-  FlaskConical,
   Globe,
+  Info,
   Mail,
   MapPin,
   Phone,
@@ -415,11 +415,10 @@ export default function TheaterDetailsPage() {
 
         {venue.isDemo && (
           <div className="mt-4 flex items-start gap-2.5 rounded-[12px] border border-amber-400/25 bg-amber-500/[0.08] px-4 py-3 text-[12.5px] text-amber-100/90">
-            <FlaskConical size={15} className="mt-0.5 shrink-0 text-amber-300" />
+            <Info size={15} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />
             <span>
-              This is an explicitly labelled <strong>Demo Venue</strong> reference profile.
-              Pricing modifiers illustrate multi-currency formatting only — no live bookings or
-              payments are accepted.
+              This venue profile is listed for discovery and auditorium preview. Displayed prices
+              reflect configured tier rates; checkout is simulated and no real tickets are sold.
             </span>
           </div>
         )}

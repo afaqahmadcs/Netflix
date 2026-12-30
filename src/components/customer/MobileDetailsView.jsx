@@ -262,10 +262,14 @@ export default function MobileDetailsView({ title, related = [] }) {
               href={activeTrailer.youtubeUrl}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label="Watch on YouTube (opens in a new tab)"
               className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[6px] bg-[#262629] text-[14.5px] font-semibold text-white transition active:scale-[0.98]"
             >
-              <ExternalLink size={16} />
-              Watch on YouTube
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true" className="shrink-0 text-[#FF0000]">
+                <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.3 3.6-6.3 3.6Z" />
+              </svg>
+              <span>Watch on YouTube</span>
+              <ExternalLink size={13} aria-hidden="true" className="opacity-80" />
             </a>
           )}
 

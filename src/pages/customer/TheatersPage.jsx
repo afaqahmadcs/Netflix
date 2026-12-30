@@ -8,8 +8,8 @@ import {
   Calendar,
   Eye,
   Film,
-  FlaskConical,
   Globe,
+  Info,
   MapPin,
   RefreshCw,
   Search,
@@ -709,10 +709,10 @@ export default function TheatersPage() {
       <section className="mx-auto mt-6 w-full max-w-[1440px] px-[3.5%]">
         {hasDemoVenues && (
           <div className="mb-5 flex items-start gap-2.5 rounded-[12px] border border-amber-400/25 bg-amber-500/[0.07] px-4 py-2.5 text-[12px] text-amber-100/90">
-            <FlaskConical size={14} className="mt-0.5 shrink-0 text-amber-300" />
+            <Info size={14} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />
             <span>
-              Reference <strong>Demo Venues</strong> shown for discovery &amp; 3D auditorium
-              preview. No live charges or real ticket sales are processed.
+              Reference venues are shown for discovery and 3D auditorium preview. Checkout is
+              simulated and no real tickets or charges are processed.
             </span>
           </div>
         )}

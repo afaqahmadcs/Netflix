@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
-  FlaskConical,
+  Info,
   Loader2,
   Printer,
   Scissors,
@@ -196,12 +196,12 @@ export default function PrintableTicketsPage() {
         </div>
 
         <div className="flex items-start gap-2.5 rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-[12px] text-amber-100">
-          <FlaskConical size={15} className="mt-0.5 shrink-0 text-amber-300" />
+          <Info size={15} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />
           <span>
             <strong>Print Tip:</strong> Enable <em>Background Graphics</em> in your print dialog.
             Select <strong>Both Sides (Cut &amp; Fold)</strong> to print Front &amp; Back side by
-            side, cut along the dashed border, and fold down the center line for an authentic
-            2-sided ticket! (<strong>Demo / Simulated Payment — No Real Charge.</strong>)
+            side, cut along the dashed border, and fold down the center line for a 2-sided ticket.
+            Checkout for this booking was simulated — no real payment was processed.
           </span>
         </div>
       </div>

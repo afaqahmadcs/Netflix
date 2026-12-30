@@ -305,7 +305,7 @@ export function TicketStubBack({
               <li>• Arrive 15 min prior to screening; single entry only.</li>
               <li>• Present QR code or booking ref at cinema gate.</li>
               <li>
-                • {isSimulated ? 'Demo / Simulated Payment — No Real Charge.' : 'Paid Entry.'}{' '}
+                • {isSimulated ? 'Simulated booking — no real charge.' : 'Paid Entry.'}{' '}
                 {paymentReference ? `Ref: ${paymentReference}` : ''}
               </li>
             </ul>

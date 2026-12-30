@@ -10,6 +10,19 @@ import { buildYouTubeEmbedUrl, buildYouTubeWatchUrl } from '../../utils/youtube'
  * - Never auto-updates `embed_status` in Supabase.
  * - Always provides a direct "Watch on YouTube" fallback link.
  */
+const YOUTUBE_ICON = (
+  <svg
+    viewBox="0 0 24 24"
+    width="15"
+    height="15"
+    fill="currentColor"
+    aria-hidden="true"
+    className="shrink-0 text-[#FF0000]"
+  >
+    <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.3 3.6-6.3 3.6Z" />
+  </svg>
+);
+
 export default function TrailerPlayer({ trailer, titleName, autoFocusNotice = false }) {
   const [iframeLoaded, setIframeLoaded] = useState(false);
 
@@ -20,6 +33,14 @@ export default function TrailerPlayer({ trailer, titleName, autoFocusNotice = fa
   const statusMeta = EMBED_STATUS_META[status] || EMBED_STATUS_META.unverified;
   const isBlockedStatus = status === 'restricted' || status === 'unavailable';
   const canAttemptEmbed = Boolean(embedUrl && !isBlockedStatus);
+  const typeLabel =
+    status === 'embeddable'
+      ? formatTrailerType(trailer?.trailerType)
+      : trailer?.trailerType === 'official_trailer'
+        ? 'Trailer'
+        : formatTrailerType(trailer?.trailerType);
+  const displayStatusLabel =
+    status === 'unverified' ? 'Playback unverified' : statusMeta.label;
 
   useEffect(() => {
     setIframeLoaded(false);
@@ -96,7 +117,12 @@ export default function TrailerPlayer({ trailer, titleName, autoFocusNotice = fa
               </p>
             </div>
             {watchUrl && (
-              <a href={watchUrl} target="_blank" rel="noopener noreferrer">
+              <a
+                href={watchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Watch on YouTube (opens in a new tab)"
+              >
                 <Button variant="primary" size="md">
                   <Play size={16} fill="currentColor" />
                   Watch on YouTube
@@ -114,8 +140,12 @@ export default function TrailerPlayer({ trailer, titleName, autoFocusNotice = fa
             <p className="truncate text-[14px] font-semibold text-white">
               {trailer.title}
             </p>
-            <Badge variant="default">{formatTrailerType(trailer.trailerType)}</Badge>
-            <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+            <div className="inline-flex flex-wrap items-center gap-1.5">
+              <Badge variant="default">{typeLabel}</Badge>
+              {status !== 'embeddable' && (
+                <Badge variant={statusMeta.variant}>{displayStatusLabel}</Badge>
+              )}
+            </div>
           </div>
           {status === 'unverified' && (
             <p className="text-[11px] text-on-surface-secondary">
@@ -131,10 +161,12 @@ export default function TrailerPlayer({ trailer, titleName, autoFocusNotice = fa
             href={watchUrl}
             target="_blank"
             rel="noopener noreferrer"
+            aria-label="Watch on YouTube (opens in a new tab)"
             className="inline-flex shrink-0 items-center gap-1.5 rounded border border-outline bg-surface-secondary px-3 py-1.5 text-[12px] font-semibold text-white transition-colors hover:border-white/50 hover:bg-surface-elevated"
           >
-            Watch on YouTube
-            <ExternalLink size={13} />
+            {YOUTUBE_ICON}
+            <span>Watch on YouTube</span>
+            <ExternalLink size={12} aria-hidden="true" className="opacity-80" />
           </a>
         )}
       </div>

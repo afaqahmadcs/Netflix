@@ -147,7 +147,7 @@ export default function MyBookingsPage() {
         <EmptyState
           icon={Ticket}
           title="Sign in to view your tickets"
-          description="Your cinema reservations and simulated payment receipts are protected by account RLS."
+          description="Your cinema reservations and ticket passes are kept private to your account."
           action={
             <Link to={ROUTES.LOGIN}>
               <Button variant="primary" size="md">

@@ -1,4 +1,4 @@
-import { Armchair, FlaskConical, Globe, MapPin, Monitor, Volume2 } from 'lucide-react';
+import { Armchair, Globe, Info, MapPin, Monitor, Volume2 } from 'lucide-react';
 import { cn } from '../../utils/formatters';
 
 export const LAYOUT_PRESET_LABELS = {
@@ -22,7 +22,7 @@ export function formatLayoutPreset(preset) {
 }
 
 /**
- * Truthful badge marking explicitly labelled demo reference venues.
+ * Truthful badge marking reference venues listed for discovery and auditorium preview.
  */
 export function DemoVenueBadge({ className }) {
   return (
@@ -32,8 +32,8 @@ export function DemoVenueBadge({ className }) {
         className
       )}
     >
-      <FlaskConical size={11} className="shrink-0" />
-      Demo Venue
+      <Info size={11} className="shrink-0" aria-hidden="true" />
+      Reference Venue
     </span>
   );
 }

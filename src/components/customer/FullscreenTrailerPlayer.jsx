@@ -331,10 +331,14 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, posterUrl,
               href={watchUrl}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label="Watch on YouTube (opens in a new tab)"
               className="inline-flex items-center gap-2 rounded-md bg-[#E50914] px-5 py-2.5 text-[14.5px] font-semibold text-white hover:bg-[#f6121d]"
             >
-              Watch on YouTube
-              <ExternalLink size={16} />
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true" className="shrink-0 text-white">
+                <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.3 3.6-6.3 3.6Z" />
+              </svg>
+              <span>Watch on YouTube</span>
+              <ExternalLink size={14} aria-hidden="true" className="opacity-85" />
             </a>
           )}
         </div>

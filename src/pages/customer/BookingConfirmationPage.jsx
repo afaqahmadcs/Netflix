@@ -4,7 +4,7 @@ import {
   AlertCircle,
   Calendar,
   CheckCircle2,
-  FlaskConical,
+  Info,
   Loader2,
   MapPin,
   Printer,
@@ -119,11 +119,11 @@ export default function BookingConfirmationPage() {
 
   return (
     <div className="mx-auto max-w-[700px] px-4 pb-24 pt-6 sm:pt-8 print:max-w-full print:px-0 print:py-0">
-      {/* Screen-only Demo Notice Banner */}
+      {/* Screen-only Simulated Checkout Notice Banner */}
       <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-[12px] text-amber-100 print:hidden">
-        <FlaskConical size={15} className="mt-0.5 shrink-0 text-amber-300" />
+        <Info size={15} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />
         <span>
-          <strong>Demo / Simulated Payment — No Real Charge.</strong> Payment ref{' '}
+          <strong>Simulated Booking — No Real Charge.</strong> Payment ref{' '}
           <span className="font-mono text-white">{payment?.reference_code || 'SIM'}</span>.
         </span>
       </div>
@@ -264,7 +264,7 @@ export default function BookingConfirmationPage() {
                     Payment Mode
                   </p>
                   <p className="mt-0.5 font-semibold text-amber-300">
-                    {payment?.is_simulated ? 'Simulated Paid (Demo)' : payment?.status || '—'}
+                    {payment?.is_simulated ? 'Simulated (No Charge)' : payment?.status || '—'}
                   </p>
                 </div>
                 <div>
@@ -381,7 +381,7 @@ export default function BookingConfirmationPage() {
               )}
             </div>
             <span className="font-medium text-[#8e8e93]">
-              Demo / Simulated Payment — No Real Charge · Single Entry
+              Simulated Booking — No Real Charge · Single Entry
             </span>
           </div>
 
