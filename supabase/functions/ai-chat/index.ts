@@ -1029,7 +1029,7 @@ export const GEMINI_TOOL_DECLARATIONS = [
       {
         name: 'search_titles',
         description:
-          'Search real published/upcoming movies, web series, TV shows, anime, documentaries, or specials in the Netflix catalog. Never invent titles.',
+          'Search real published/upcoming movies, web series, TV shows, anime, documentaries, or specials in the Netflix catalog. For "coming soon" / upcoming questions, set upcoming_only=true (and content_type="movie" when the user asks specifically for movies) so already-released titles are never presented as upcoming. Never invent titles or dates.',
         parameters: {
           type: 'OBJECT',
           properties: {
@@ -1040,6 +1040,11 @@ export const GEMINI_TOOL_DECLARATIONS = [
             },
             language: { type: 'STRING', description: 'Optional spoken language filter (e.g. English, Korean, Urdu).' },
             cinema_only: { type: 'BOOLEAN', description: 'When true, return only titles marked cinema_available.' },
+            upcoming_only: {
+              type: 'BOOLEAN',
+              description:
+                'When true, return ONLY titles with status="upcoming" or a release_date strictly after today (UTC). Never returns already-released published titles.',
+            },
             limit: { type: 'INTEGER', description: 'Max results (1-10).' },
           },
         },
@@ -1107,12 +1112,36 @@ export const GEMINI_TOOL_DECLARATIONS = [
 // ----------------------------------------------------------------------------
 // Read-Only Tool Executors (Caller-Scoped RLS Client ONLY)
 // ----------------------------------------------------------------------------
-async function execSearchTitles(ctx: ToolContext, args: Record<string, unknown>) {
+const ISO_DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Pure upcoming-release classifier used by search_titles (exported for unit tests).
+ * - Excludes archived/draft rows unconditionally.
+ * - Includes status='upcoming' rows (even if exact release_date is null/TBA).
+ * - Includes status='published' rows ONLY when release_date is strictly > todayIso (YYYY-MM-DD).
+ * - Excludes already-released rows (release_date <= todayIso) and published rows with missing release_date.
+ */
+export function isUpcomingTitleRecord(row: Record<string, unknown>, todayIso: string): boolean {
+  if (!row || typeof row !== 'object') return false;
+  const status = String(row.status || '').toLowerCase();
+  if (status === 'upcoming') return true;
+  if (status !== 'published') return false;
+  const rawDate = typeof row.release_date === 'string' ? row.release_date.trim().slice(0, 10) : '';
+  if (!ISO_DATE_ONLY_RE.test(rawDate)) return false;
+  return rawDate > todayIso;
+}
+
+export async function execSearchTitles(
+  ctx: ToolContext,
+  args: Record<string, unknown>,
+  todayIso: string = new Date().toISOString().slice(0, 10),
+) {
   const queryText = sanitizePostgrestSearch(args.query);
   const rawType = typeof args.content_type === 'string' ? args.content_type.trim().toLowerCase() : '';
   const contentType = ALLOWED_CONTENT_TYPES.has(rawType) ? rawType : '';
   const language = sanitizePostgrestSearch(args.language, 30);
   const cinemaOnly = args.cinema_only === true;
+  const upcomingOnly = args.upcoming_only === true;
   const limit = safeClampLimit(args.limit, 6, MAX_TOOL_ROWS);
 
   let q = ctx.client
@@ -1123,6 +1152,7 @@ async function execSearchTitles(ctx: ToolContext, args: Record<string, unknown>)
       slug,
       content_type,
       status,
+      release_date,
       release_year,
       runtime_minutes,
       language,
@@ -1132,9 +1162,18 @@ async function execSearchTitles(ctx: ToolContext, args: Record<string, unknown>)
       movie_genres ( genre:genres ( name ) )
     `)
     .in('status', ['published', 'upcoming'])
-    .order('is_featured', { ascending: false })
-    .order('release_year', { ascending: false, nullsFirst: false })
     .limit(limit);
+
+  if (upcomingOnly) {
+    q = q
+      .or(`status.eq.upcoming,release_date.gt.${todayIso}`)
+      .order('release_date', { ascending: true, nullsFirst: false })
+      .order('release_year', { ascending: true, nullsFirst: false });
+  } else {
+    q = q
+      .order('is_featured', { ascending: false })
+      .order('release_year', { ascending: false, nullsFirst: false });
+  }
 
   if (queryText) q = q.ilike('title', `%${queryText}%`);
   if (contentType) q = q.eq('content_type', contentType);
@@ -1144,7 +1183,12 @@ async function execSearchTitles(ctx: ToolContext, args: Record<string, unknown>)
   const { data, error } = await q;
   if (error) return { ok: false, error: 'Database query failed while searching catalog.' };
 
-  const rows = (data || []).map((m: Record<string, unknown>) => {
+  const rawList = Array.isArray(data) ? (data as Array<Record<string, unknown>>) : [];
+  const filtered = upcomingOnly
+    ? rawList.filter((m) => isUpcomingTitleRecord(m, todayIso))
+    : rawList;
+
+  const rows = filtered.map((m: Record<string, unknown>) => {
     const genres = Array.isArray(m.movie_genres)
       ? (m.movie_genres as Array<{ genre?: { name?: string } }>)
           .map((g) => g?.genre?.name)
@@ -1153,14 +1197,18 @@ async function execSearchTitles(ctx: ToolContext, args: Record<string, unknown>)
     const slug = String(m.slug || '');
     const title = String(m.title || 'Untitled');
     const year = m.release_year ? String(m.release_year) : '';
+    const releaseDate =
+      typeof m.release_date === 'string' && ISO_DATE_ONLY_RE.test(m.release_date.trim().slice(0, 10))
+        ? m.release_date.trim().slice(0, 10)
+        : null;
     const type = String(m.content_type || 'movie');
     if (SLUG_RE.test(slug)) {
       pushUniqueCard(ctx, {
         type: 'movie',
         title,
-        subtitle: [type.replace('_', ' '), year, m.language].filter(Boolean).join(' · '),
+        subtitle: [type.replace('_', ' '), releaseDate || year, m.language].filter(Boolean).join(' · '),
         href: `/movies/${slug}`,
-        meta: m.cinema_available ? 'In Theaters' : String(m.status || 'catalog'),
+        meta: upcomingOnly || m.status === 'upcoming' ? 'Coming Soon' : m.cinema_available ? 'In Theaters' : String(m.status || 'catalog'),
       });
     }
     return {
@@ -1168,6 +1216,7 @@ async function execSearchTitles(ctx: ToolContext, args: Record<string, unknown>)
       slug,
       content_type: type,
       status: m.status,
+      release_date: releaseDate,
       release_year: m.release_year,
       runtime_minutes: m.runtime_minutes,
       language: m.language,
@@ -1179,7 +1228,25 @@ async function execSearchTitles(ctx: ToolContext, args: Record<string, unknown>)
     };
   });
 
-  return { ok: true, count: rows.length, titles: rows };
+  if (upcomingOnly && rows.length === 0) {
+    return {
+      ok: true,
+      count: 0,
+      upcoming_only: true,
+      as_of_date: todayIso,
+      titles: [],
+      note: contentType
+        ? `No upcoming ${contentType.replace('_', ' ')} releases are currently listed in the catalog as of ${todayIso}.`
+        : `No upcoming releases are currently listed in the catalog as of ${todayIso}.`,
+    };
+  }
+
+  return {
+    ok: true,
+    count: rows.length,
+    ...(upcomingOnly ? { upcoming_only: true, as_of_date: todayIso } : {}),
+    titles: rows,
+  };
 }
 
 export async function execListCinemas(ctx: ToolContext, args: Record<string, unknown>) {
@@ -2112,6 +2179,7 @@ export const SYSTEM_INSTRUCTION = [
   '',
   'STRICT FACTUAL GROUNDING:',
   '- ALWAYS call the provided read-only tools before answering questions about movies, series, anime, documentaries, cinemas, events, showtimes, ticket prices, or seat availability.',
+  '- For "coming soon" or upcoming release questions, call search_titles with upcoming_only=true (and content_type="movie" when the user asks specifically for movies). Never present already-released published titles as upcoming; if count is 0, say honestly that none are currently listed.',
   '- NEVER invent movies, events, cinemas, halls, showtimes, prices, seat counts, ratings, or booking statuses.',
   '- NEVER treat a movie\'s release_year or release_date as a cinema showtime.',
   '- If a tool returns count 0 or an error, honestly tell the user no matching live data was found.',

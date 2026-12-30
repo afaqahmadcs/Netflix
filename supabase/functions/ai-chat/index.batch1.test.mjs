@@ -38,6 +38,8 @@ const {
   classifyUpcomingScreening,
   mapShowtimeBookingStatus,
   runGeminiToolLoop,
+  execSearchTitles,
+  isUpcomingTitleRecord,
   execListCinemas,
   execGetShowtimes,
   execGetUpcomingEvents,
@@ -1813,4 +1815,105 @@ test('Lookups: callGemini omits tools and adds synthesis guidance when disableTo
   } finally {
     globalThis.fetch = origFetch;
   }
+});
+
+// ============================================================================
+// Upcoming Release Filtering — strict date boundary, type, missing date, empty
+// ============================================================================
+
+test('Upcoming: classifier handles upcoming movies, released movies, missing dates, and exact boundary', () => {
+  const today = '2026-12-30';
+  assert.equal(isUpcomingTitleRecord({ status: 'upcoming', release_date: null }, today), true);
+  assert.equal(isUpcomingTitleRecord({ status: 'published', release_date: '2026-12-31' }, today), true);
+  assert.equal(isUpcomingTitleRecord({ status: 'published', release_date: '2026-12-30' }, today), false);
+  assert.equal(isUpcomingTitleRecord({ status: 'published', release_date: '2026-12-29' }, today), false);
+  assert.equal(isUpcomingTitleRecord({ status: 'published', release_date: null }, today), false);
+  assert.equal(isUpcomingTitleRecord({ status: 'archived', release_date: '2027-05-01' }, today), false);
+  assert.equal(isUpcomingTitleRecord({ status: 'draft', release_date: '2027-05-01' }, today), false);
+});
+
+test('Upcoming: search_titles filters upcoming movies only and excludes anime, series, and released titles', async () => {
+  const today = '2026-12-30';
+  const rows = [
+    { id: '1', slug: 'future-film', title: 'Future Film', content_type: 'movie', status: 'published', release_date: '2027-02-14', release_year: 2027, language: 'English', cinema_available: false, movie_genres: [] },
+    { id: '2', slug: 'tba-movie', title: 'TBA Upcoming Movie', content_type: 'movie', status: 'upcoming', release_date: null, release_year: 2027, language: 'English', cinema_available: false, movie_genres: [] },
+    { id: '3', slug: 'today-movie', title: 'Released Today', content_type: 'movie', status: 'published', release_date: '2026-12-30', release_year: 2026, language: 'English', cinema_available: true, movie_genres: [] },
+    { id: '4', slug: 'past-movie', title: 'Already Out', content_type: 'movie', status: 'published', release_date: '2026-12-01', release_year: 2026, language: 'English', cinema_available: true, movie_genres: [] },
+    { id: '5', slug: 'future-anime', title: 'Future Anime', content_type: 'anime', status: 'upcoming', release_date: null, release_year: 2027, language: 'Japanese', cinema_available: false, movie_genres: [] },
+    { id: '6', slug: 'future-series', title: 'From NEET to Peak', content_type: 'web_series', status: 'upcoming', release_date: null, release_year: 2027, language: 'Hindi', cinema_available: false, movie_genres: [] },
+  ];
+  const ops = [];
+  const mockClient = {
+    from: () => {
+      const chain = {
+        select: () => chain,
+        in: (col, vals) => { ops.push(['in', col, vals]); return chain; },
+        or: (expr) => { ops.push(['or', expr]); return chain; },
+        eq: (col, val) => { ops.push(['eq', col, val]); return chain; },
+        ilike: () => chain,
+        order: () => chain,
+        limit: () => chain,
+        then: (resolve) => {
+          const typeFilter = ops.find((o) => o[0] === 'eq' && o[1] === 'content_type')?.[2];
+          const data = typeFilter ? rows.filter((r) => r.content_type === typeFilter) : rows;
+          resolve({ data, error: null });
+        },
+      };
+      return chain;
+    },
+  };
+
+  const ctx = { client: mockClient, userId: 'u1', cards: [], deadlineMs: Date.now() + 5000 };
+  const out = await execSearchTitles(ctx, { content_type: 'movie', upcoming_only: true }, today);
+
+  assert.equal(out.ok, true);
+  assert.equal(out.upcoming_only, true);
+  assert.equal(out.as_of_date, today);
+  assert.deepEqual(out.titles.map((t) => t.title), ['Future Film', 'TBA Upcoming Movie']);
+  assert.equal(out.titles[0].release_date, '2027-02-14');
+  assert.equal(out.titles[1].release_date, null);
+  assert.equal(ctx.cards.every((c) => c.meta === 'Coming Soon'), true);
+  assert.ok(ops.some((o) => o[0] === 'or' && o[1] === `status.eq.upcoming,release_date.gt.${today}`));
+  assert.ok(ops.some((o) => o[0] === 'eq' && o[1] === 'content_type' && o[2] === 'movie'));
+});
+
+test('Upcoming: empty upcoming movie result returns count 0 with honest note (never substitutes released titles)', async () => {
+  const today = '2026-12-30';
+  const mockClient = {
+    from: () => {
+      const chain = {
+        select: () => chain,
+        in: () => chain,
+        or: () => chain,
+        eq: () => chain,
+        ilike: () => chain,
+        order: () => chain,
+        limit: () => chain,
+        then: (resolve) => resolve({
+          data: [
+            { id: '1', slug: 'old-movie', title: 'Old Movie', content_type: 'movie', status: 'published', release_date: '2025-05-01', release_year: 2025, movie_genres: [] },
+            { id: '2', slug: 'nodate-movie', title: 'No Date Movie', content_type: 'movie', status: 'published', release_date: null, release_year: 2026, movie_genres: [] },
+          ],
+          error: null,
+        }),
+      };
+      return chain;
+    },
+  };
+
+  const ctx = { client: mockClient, userId: 'u1', cards: [], deadlineMs: Date.now() + 5000 };
+  const out = await execSearchTitles(ctx, { content_type: 'movie', upcoming_only: true }, today);
+
+  assert.equal(out.ok, true);
+  assert.equal(out.count, 0);
+  assert.deepEqual(out.titles, []);
+  assert.equal(ctx.cards.length, 0);
+  assert.match(out.note, /No upcoming movie releases are currently listed/i);
+});
+
+test('Upcoming: search_titles declaration exposes upcoming_only and SYSTEM_INSTRUCTION documents it', () => {
+  const decl = GEMINI_TOOL_DECLARATIONS[0].functionDeclarations.find((d) => d.name === 'search_titles');
+  assert.ok(decl);
+  assert.ok(decl.parameters.properties.upcoming_only);
+  assert.match(SYSTEM_INSTRUCTION, /upcoming_only=true/);
 });
