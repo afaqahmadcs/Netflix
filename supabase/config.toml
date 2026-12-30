@@ -1,0 +1,4 @@
+# Supabase Edge Function configuration
+# Explicit JWT verification for the authenticated-only NETFLIX AI companion.
+[functions.ai-chat]
+verify_jwt = true
