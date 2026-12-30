@@ -127,7 +127,7 @@ export default function MobileDetailsView({ title, related = [] }) {
   ];
 
   return (
-    <div className="flex w-full flex-col bg-[#000000] pb-28 text-white md:hidden">
+    <div className="flex w-full flex-col bg-[#000000] pb-36 text-white md:hidden">
       {/* Pure Mobile Back Bar (matches Image 3 — zero global hamburger navbar!) */}
       <div className="sticky top-0 z-30 flex h-12 items-center justify-between bg-gradient-to-b from-black/95 to-black/70 px-3">
         <button
@@ -169,7 +169,6 @@ export default function MobileDetailsView({ title, related = [] }) {
             width="100%"
             height="100%"
             loading="eager"
-            fetchPriority="high"
             tabIndex={-1}
             title={`${title.title} preview`}
             allow="autoplay; encrypted-media; picture-in-picture"

@@ -136,7 +136,6 @@ function ClipSlide({ clip, isActive, isNext, onToggleMute, isMuted }) {
             width="100%"
             height="100%"
             loading="eager"
-            fetchPriority={isActive ? 'high' : 'low'}
             tabIndex={-1}
             title={`${clip.title} vertical short`}
             allow="autoplay; encrypted-media; picture-in-picture"

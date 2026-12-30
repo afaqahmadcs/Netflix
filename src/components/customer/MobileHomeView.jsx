@@ -84,7 +84,7 @@ export default function MobileHomeView({
                 src={heroArt}
                 alt={heroMovie.title}
                 decoding="async"
-                fetchPriority="high"
+                fetchpriority="high"
                 className="h-full w-full object-cover object-top"
               />
             )}

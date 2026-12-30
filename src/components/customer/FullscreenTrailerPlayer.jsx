@@ -351,7 +351,7 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, posterUrl,
                 src={instantPoster}
                 alt=""
                 aria-hidden="true"
-                fetchPriority="high"
+                fetchpriority="high"
                 decoding="sync"
                 className="absolute inset-0 h-full w-full object-cover opacity-80"
               />
@@ -368,7 +368,6 @@ export default function FullscreenTrailerPlayer({ trailer, titleName, posterUrl,
               width="100%"
               height="100%"
               loading="eager"
-              fetchPriority="high"
               title={trailer?.title || `${titleName} trailer`}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
               allowFullScreen
