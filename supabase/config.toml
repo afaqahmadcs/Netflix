@@ -6,3 +6,7 @@ verify_jwt = true
 # Explicit JWT verification for admin-only YouTube Data API v3 trailer verification.
 [functions.youtube-verify]
 verify_jwt = true
+
+# Explicit JWT verification for admin-only YouTube Data API v3 trailer discovery.
+[functions.youtube-discover]
+verify_jwt = true
