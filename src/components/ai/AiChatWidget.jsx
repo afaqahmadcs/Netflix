@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AlertTriangle, Lock, Ticket } from 'lucide-react';
 import { LoadingSpinner } from '../common';
@@ -13,20 +13,7 @@ import {
   shouldHideAiLauncher,
 } from '../../utils/aiChat';
 import AiChatLauncher from './AiChatLauncher';
-
-const AiChatPanel = lazy(() => import('./AiChatPanel'));
-
-function PanelSuspenseFallback() {
-  return (
-    <div
-      role="status"
-      aria-label="Loading NETFLIX AI"
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-surface text-white md:inset-auto md:bottom-[76px] md:right-6 md:h-[600px] md:w-[400px] md:rounded-2xl md:border md:border-white/10 md:bg-[#1b1b1d]/95 md:shadow-2xl md:backdrop-blur-xl print:hidden"
-    >
-      <LoadingSpinner label="Opening NETFLIX AI..." />
-    </div>
-  );
-}
+import AiChatPanel from './AiChatPanel';
 
 /**
  * Connected root widget for NETFLIX AI inside CustomerLayout.
@@ -203,7 +190,13 @@ export default function AiChatWidget({ defaultOpen = false }) {
       setLoading(true);
       setMessages([
         ...priorHistory,
-        { id: userMsgId, role: 'user', content: clean, status: 'pending' },
+        {
+          id: userMsgId,
+          role: 'user',
+          content: clean,
+          status: 'pending',
+          createdAt: new Date().toISOString(),
+        },
       ]);
 
       abortActiveRequest();
@@ -241,6 +234,7 @@ export default function AiChatWidget({ defaultOpen = false }) {
             cards: result.cards,
             notice: result.notice,
             status: 'complete',
+            createdAt: new Date().toISOString(),
           },
         ]);
         setPrivacyState((prev) =>
@@ -414,28 +408,26 @@ export default function AiChatWidget({ defaultOpen = false }) {
   return (
     <>
       {open && (
-        <Suspense fallback={<PanelSuspenseFallback />}>
-          <AiChatPanel
-            messages={messages}
-            draft={draft}
-            onDraftChange={setDraft}
-            onSendMessage={handleSend}
-            onSelectSuggestion={handleSelectSuggestion}
-            onRequestClear={() => setConfirmClearOpen(true)}
-            onConfirmClear={handleConfirmClear}
-            onCancelClear={() => setConfirmClearOpen(false)}
-            confirmClearOpen={confirmClearOpen}
-            onClose={handleClose}
-            onRetry={handleRetry}
-            loading={loading}
-            error={effectiveError}
-            disabled={cooldownRemaining > 0}
-            privacyExpanded={privacyState.expanded}
-            onTogglePrivacy={handleTogglePrivacy}
-            statusNotice=""
-            bodyOverride={bodyOverride}
-          />
-        </Suspense>
+        <AiChatPanel
+          messages={messages}
+          draft={draft}
+          onDraftChange={setDraft}
+          onSendMessage={handleSend}
+          onSelectSuggestion={handleSelectSuggestion}
+          onRequestClear={() => setConfirmClearOpen(true)}
+          onConfirmClear={handleConfirmClear}
+          onCancelClear={() => setConfirmClearOpen(false)}
+          confirmClearOpen={confirmClearOpen}
+          onClose={handleClose}
+          onRetry={handleRetry}
+          loading={loading}
+          error={effectiveError}
+          disabled={cooldownRemaining > 0}
+          privacyExpanded={privacyState.expanded}
+          onTogglePrivacy={handleTogglePrivacy}
+          statusNotice=""
+          bodyOverride={bodyOverride}
+        />
       )}
 
       <AiChatLauncher ref={launcherRef} open={open} onClick={handleToggle} />

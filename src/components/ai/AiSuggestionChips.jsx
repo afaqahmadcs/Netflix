@@ -58,8 +58,8 @@ export default function AiSuggestionChips({
             disabled={disabled}
             onClick={() => onSelectSuggestion?.(item.label)}
             className={cn(
-              'inline-flex min-h-[40px] shrink-0 items-center rounded-full border border-outline bg-surface-card px-3.5 py-2 text-[12px] font-semibold text-on-surface-secondary transition-colors duration-state-change hover:border-white/25 hover:bg-surface-elevated hover:text-white',
-              'focus:outline-none focus:ring-2 focus:ring-primary/60',
+              'inline-flex min-h-[36px] shrink-0 items-center rounded-full border border-white/10 bg-[#1a1a1f] px-3 py-1.5 text-[12px] font-medium text-[#d8d8e0] transition-colors duration-150 hover:border-[#E50914]/60 hover:bg-[#271517] hover:text-white',
+              'focus:outline-none focus:ring-2 focus:ring-[#E50914]/60',
               'disabled:cursor-not-allowed disabled:opacity-50'
             )}
           >

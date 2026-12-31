@@ -46,6 +46,26 @@ function renderInlineTokens(tokens, keyPrefix = 'in') {
   });
 }
 
+function formatBubbleTime(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function AiAvatarBadge() {
+  return (
+    <div
+      aria-hidden="true"
+      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#E50914] to-[#9b060e] shadow-[0_4px_12px_rgba(229,9,20,0.35)] ring-1 ring-white/15"
+    >
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+        <path d="M3.5 13V3H5.6L10.4 9.7V3H12.5V13H10.4L5.6 6.3V13H3.5Z" fill="#FFFFFF" />
+      </svg>
+    </div>
+  );
+}
+
 function SafeMarkdownContent({ text }) {
   const blocks = parseMarkdownBlocks(text);
   if (blocks.length === 0) return null;
@@ -85,7 +105,7 @@ function SafeMarkdownContent({ text }) {
               key={key}
               dir={listDir}
               className={cn(
-                'space-y-1.5 ps-4',
+                'space-y-1.5 ps-4 marker:text-[#E50914]',
                 block.type === 'ol' ? 'list-decimal' : 'list-disc'
               )}
             >
@@ -204,27 +224,35 @@ export default function AiMessageBubble({ message, onNavigate }) {
       })
     : [];
 
+  const timestamp = formatBubbleTime(message.createdAt);
+
   if (isUser) {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-xl rounded-br-sm border border-white/10 bg-surface-elevated px-3.5 py-2.5 text-[13.5px] leading-[1.45] text-white">
-          <p className="whitespace-pre-wrap break-words">{content}</p>
+        <div className="max-w-[82%] rounded-[18px] rounded-tr-[6px] bg-gradient-to-br from-[#E50914] to-[#b20710] px-4 py-2.5 text-[14px] leading-[1.45] text-white shadow-[0_6px_18px_rgba(229,9,20,0.28)]">
+          <p className="whitespace-pre-wrap break-words font-medium">{content}</p>
+          {timestamp && (
+            <p className="mt-1 text-right text-[10.5px] font-medium tabular-nums text-white/75">
+              {timestamp}
+            </p>
+          )}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex justify-start">
+    <div className="flex items-start justify-start gap-2.5">
+      <AiAvatarBadge />
       <div
         className={cn(
-          'w-full max-w-[96%] space-y-2.5 rounded-xl rounded-bl-sm border border-white/[0.08] bg-surface-secondary px-3.5 py-3 text-[13.5px] leading-[1.5] text-white'
+          'min-w-0 flex-1 max-w-[88%] space-y-2.5 rounded-[18px] rounded-tl-[6px] border border-white/[0.08] bg-[#1a1a1f] px-4 py-3.5 text-[13.5px] leading-[1.55] text-[#f3f3f5] shadow-[0_8px_24px_rgba(0,0,0,0.35)]'
         )}
       >
         {content && <SafeMarkdownContent text={content} />}
 
         {safeCards.length > 0 && (
-          <div className="space-y-2" role="list" aria-label="Matching results">
+          <div className="space-y-2 pt-0.5" role="list" aria-label="Matching results">
             {safeCards.map((card, index) => (
               <div key={`${card.type}-${card.href}-${index}`} role="listitem">
                 <ResultCard card={card} onNavigate={onNavigate} />
@@ -233,10 +261,11 @@ export default function AiMessageBubble({ message, onNavigate }) {
           </div>
         )}
 
-        {notice && (
-          <p className="border-t border-white/[0.07] pt-2 text-[11.5px] leading-snug text-muted">
-            {notice}
-          </p>
+        {(notice || timestamp) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2 text-[11px] leading-snug text-[#8e8e98]">
+            <span>{notice}</span>
+            {timestamp && <span className="shrink-0 tabular-nums">{timestamp}</span>}
+          </div>
         )}
       </div>
     </div>

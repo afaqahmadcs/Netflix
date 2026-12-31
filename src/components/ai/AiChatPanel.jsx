@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Trash2, X } from 'lucide-react';
-import { Badge, Button } from '../common';
-import AiPrivacyNotice from './AiPrivacyNotice';
+import { Button } from '../common';
 import AiMessageList from './AiMessageList';
 import AiSuggestionChips from './AiSuggestionChips';
 import AiChatComposer from './AiChatComposer';
@@ -9,8 +8,8 @@ import { cn } from '../../utils/formatters';
 
 function NetflixHeaderMark() {
   return (
-    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary">
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/15 shadow-[0_4px_14px_rgba(0,0,0,0.28)]">
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true">
         <path d="M3.5 13V3H5.6L10.4 9.7V3H12.5V13H10.4L5.6 6.3V13H3.5Z" fill="#FFFFFF" />
       </svg>
     </div>
@@ -32,8 +31,6 @@ export default function AiChatPanel({
   loading = false,
   error = null,
   disabled = false,
-  privacyExpanded,
-  onTogglePrivacy,
   statusNotice = '',
   bodyOverride = null,
   className,
@@ -42,16 +39,17 @@ export default function AiChatPanel({
   const closeBtnRef = useRef(null);
   const hasMessages = Array.isArray(messages) && messages.length > 0;
 
-  // Move focus into the dialog cleanly without trapping Tab
+  // Move focus cleanly on desktop without triggering jarring mobile keyboard jump on frame 1
   useEffect(() => {
-    const focusTimer = setTimeout(() => {
-      if (!bodyOverride && !disabled) {
-        composerRef.current?.focus();
+    const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768;
+    const rafId = window.requestAnimationFrame(() => {
+      if (isDesktop && !bodyOverride && !disabled) {
+        composerRef.current?.focus({ preventScroll: true });
       } else {
-        closeBtnRef.current?.focus();
+        closeBtnRef.current?.focus({ preventScroll: true });
       }
-    }, 0);
-    return () => clearTimeout(focusTimer);
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, [bodyOverride, disabled]);
 
   // Escape closes inline confirmation first, then the panel
@@ -107,26 +105,25 @@ export default function AiChatPanel({
       aria-modal="false"
       className={cn(
         // Mobile: full-screen 100dvh sheet, above header & MobileBottomNav (z-[60])
-        'fixed inset-0 z-[60] flex h-[100dvh] w-full flex-col overflow-hidden bg-surface text-on-surface print:hidden',
-        // Desktop: floating 400x600 bottom-right panel, NO dim backdrop
-        'md:inset-auto md:bottom-[76px] md:right-6 md:h-[600px] md:w-[400px] md:max-h-[calc(100vh-100px)] md:max-w-[calc(100vw-48px)] md:rounded-2xl md:border md:border-white/10 md:bg-[#1b1b1d]/95 md:shadow-[0_24px_64px_rgba(0,0,0,0.82)] md:backdrop-blur-xl md:nf-modal-enter',
+        'fixed inset-0 z-[60] flex h-[100dvh] w-full flex-col overflow-hidden bg-[#0f0f11] text-white print:hidden',
+        // Desktop: floating 400x610 bottom-right panel, crisp Netflix obsidian + crimson header
+        'md:inset-auto md:bottom-[76px] md:right-6 md:h-[610px] md:w-[400px] md:max-h-[calc(100vh-100px)] md:max-w-[calc(100vw-48px)] md:rounded-[22px] md:border md:border-white/12 md:bg-[#0f0f11] md:shadow-[0_28px_72px_rgba(0,0,0,0.88)] md:nf-modal-enter',
         className
       )}
     >
-      {/* Header with mobile top safe-area inset */}
-      <header className="shrink-0 border-b border-white/10 bg-[#070B0C]/95 pt-[env(safe-area-inset-top)]">
-        <div className="flex h-[58px] items-center justify-between gap-2 px-3.5 sm:px-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+      {/* Signature Netflix Crimson Gradient Header */}
+      <header className="shrink-0 bg-gradient-to-r from-[#b80710] via-[#E50914] to-[#8a060c] pt-[env(safe-area-inset-top)] shadow-[0_6px_24px_rgba(0,0,0,0.38)]">
+        <div className="flex h-[70px] items-center justify-between gap-2 px-4">
+          <div className="flex min-w-0 items-center gap-3">
             <NetflixHeaderMark />
-            <h1 className="truncate text-[15px] font-bold tracking-tight text-white">
-              NETFLIX AI
-            </h1>
-            <Badge
-              variant="muted"
-              className="shrink-0 rounded-full border-white/15 bg-surface-card px-2 py-0.5 text-[11px] font-semibold text-on-surface-secondary"
-            >
-              Read-Only
-            </Badge>
+            <div className="min-w-0">
+              <h1 className="truncate text-[16px] font-extrabold leading-tight tracking-tight text-white">
+                NETFLIX AI
+              </h1>
+              <p className="truncate text-[12px] font-medium text-white/80">
+                Cinema Guide &amp; Discovery
+              </p>
+            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
@@ -138,8 +135,8 @@ export default function AiChatPanel({
                 aria-label="Clear conversation"
                 title="Clear conversation"
                 className={cn(
-                  'inline-flex h-11 w-11 items-center justify-center rounded-lg text-on-surface-secondary transition-colors duration-state-change hover:bg-white/10 hover:text-white md:h-9 md:w-9',
-                  'focus:outline-none focus:ring-2 focus:ring-primary/60',
+                  'inline-flex h-10 w-10 items-center justify-center rounded-xl text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white md:h-9 md:w-9',
+                  'focus:outline-none focus:ring-2 focus:ring-white/60',
                   'disabled:cursor-not-allowed disabled:opacity-40'
                 )}
               >
@@ -153,8 +150,8 @@ export default function AiChatPanel({
               aria-label="Close NETFLIX AI"
               title="Close (Esc)"
               className={cn(
-                'inline-flex h-11 w-11 items-center justify-center rounded-lg text-on-surface-secondary transition-colors duration-state-change hover:bg-white/10 hover:text-white md:h-9 md:w-9',
-                'focus:outline-none focus:ring-2 focus:ring-primary/60'
+                'inline-flex h-10 w-10 items-center justify-center rounded-xl text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white md:h-9 md:w-9',
+                'focus:outline-none focus:ring-2 focus:ring-white/60'
               )}
             >
               <X size={20} aria-hidden="true" />
@@ -163,19 +160,12 @@ export default function AiChatPanel({
         </div>
       </header>
 
-      {/* AI privacy disclosure */}
-      <AiPrivacyNotice
-        expanded={privacyExpanded}
-        onToggle={onTogglePrivacy}
-        onNavigate={handleNavigate}
-      />
-
-      {/* Inline Clear Confirmation (stays layered above panel content, never behind z-[60]) */}
+      {/* Inline Clear Confirmation */}
       {confirmClearOpen && (
         <div
           role="alertdialog"
           aria-label="Confirm clear conversation"
-          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-outline bg-surface-card px-3.5 py-2.5 sm:px-4"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#1a1a1f] px-4 py-2.5"
         >
           <p className="text-[12.5px] font-medium text-white">
             Clear this conversation?
@@ -185,7 +175,7 @@ export default function AiChatPanel({
               variant="outline"
               size="sm"
               onClick={onCancelClear}
-              className="min-h-[36px]"
+              className="min-h-[34px] rounded-lg"
             >
               Cancel
             </Button>
@@ -193,7 +183,7 @@ export default function AiChatPanel({
               variant="danger"
               size="sm"
               onClick={onConfirmClear}
-              className="min-h-[36px]"
+              className="min-h-[34px] rounded-lg"
             >
               Clear
             </Button>
@@ -202,7 +192,7 @@ export default function AiChatPanel({
       )}
 
       {bodyOverride ? (
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 py-6 pb-[max(24px,env(safe-area-inset-bottom))]">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 pb-[max(24px,env(safe-area-inset-bottom))]">
           {bodyOverride}
         </div>
       ) : (
@@ -219,13 +209,13 @@ export default function AiChatPanel({
           />
 
           {hasMessages && (
-            <div className="shrink-0 border-t border-white/[0.06] bg-surface-secondary/70 pt-2">
+            <div className="shrink-0 border-t border-white/[0.06] bg-[#141417] pt-2">
               <AiSuggestionChips
                 onSelectSuggestion={handleSuggestion}
                 onNavigate={handleNavigate}
                 disabled={disabled || loading}
                 layout="scroll"
-                className="px-3.5 sm:px-4"
+                className="px-4"
               />
             </div>
           )}

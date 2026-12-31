@@ -158,10 +158,17 @@ async function extractInvokeError(error, signal) {
   return error;
 }
 
+let cachedSupabaseClientPromise = null;
+
 async function invokeDefaultSupabaseFunction(functionName, options) {
-  // Dynamic import keeps this module testable in Node without Vite's import.meta.env
-  const { requireSupabase } = await import('../lib/supabaseClient.js');
-  const client = requireSupabase();
+  // Dynamic import keeps this module testable in Node without Vite's import.meta.env;
+  // caching the promise avoids repeated module-resolution hops on subsequent turns.
+  if (!cachedSupabaseClientPromise) {
+    cachedSupabaseClientPromise = import('../lib/supabaseClient.js').then((mod) =>
+      mod.requireSupabase()
+    );
+  }
+  const client = await cachedSupabaseClientPromise;
   return client.functions.invoke(functionName, options);
 }
 

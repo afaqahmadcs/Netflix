@@ -30,10 +30,11 @@ const AiChatLauncher = forwardRef(function AiChatLauncher(
       aria-controls={open ? 'netflix-ai-panel' : undefined}
       aria-label={open ? 'Close NETFLIX AI assistant' : 'Open NETFLIX AI assistant'}
       className={cn(
-        // Positioned above mobile bottom navigation dock with safe-area clearance
-        'fixed bottom-[calc(max(14px,env(safe-area-inset-bottom,14px))+72px)] right-3.5 z-[60] flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-[#1b1b1d]/95 text-white shadow-[0_12px_32px_rgba(0,0,0,0.72)] backdrop-blur-xl transition-all duration-state-change hover:border-white/30 hover:bg-surface-card active:scale-95',
+        // Positioned above mobile bottom navigation dock with safe-area clearance;
+        // solid surface on mobile avoids costly backdrop-blur repaints during scroll/open
+        'fixed bottom-[calc(max(14px,env(safe-area-inset-bottom,14px))+72px)] right-3.5 z-[60] flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-[#161618] text-white shadow-[0_12px_32px_rgba(0,0,0,0.72)] transition-transform duration-150 hover:border-white/30 hover:bg-surface-card active:scale-95',
         // Desktop pill presentation bottom-right
-        'md:bottom-6 md:right-6 md:h-11 md:w-auto md:gap-2.5 md:px-4',
+        'md:bottom-6 md:right-6 md:h-11 md:w-auto md:gap-2.5 md:bg-[#1b1b1d]/95 md:px-4 md:backdrop-blur-md',
         // Hide floating launcher on mobile while full-screen panel is open; keep desktop pill visible
         open && 'hidden md:flex',
         'focus:outline-none focus:ring-2 focus:ring-primary/70 focus:ring-offset-2 focus:ring-offset-surface',
