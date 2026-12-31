@@ -43,6 +43,7 @@ const {
   execListCinemas,
   execGetShowtimes,
   execGetUpcomingEvents,
+  buildGenerationConfigForModel,
   execSeatAvailabilitySummary,
   runReadOnlyTool,
   ALLOWED_TOOL_NAMES,
@@ -1916,4 +1917,22 @@ test('Upcoming: search_titles declaration exposes upcoming_only and SYSTEM_INSTR
   assert.ok(decl);
   assert.ok(decl.parameters.properties.upcoming_only);
   assert.match(SYSTEM_INSTRUCTION, /upcoming_only=true/);
+});
+
+test('Speed: buildGenerationConfigForModel disables thinking only on supported flash models', () => {
+  const g25 = buildGenerationConfigForModel('gemini-2.5-flash');
+  assert.equal(g25.maxOutputTokens, 550);
+  assert.deepEqual(g25.thinkingConfig, { thinkingBudget: 0 });
+
+  const g25Lite = buildGenerationConfigForModel('gemini-2.5-flash-lite-preview-06-17');
+  assert.deepEqual(g25Lite.thinkingConfig, { thinkingBudget: 0 });
+
+  const g3Flash = buildGenerationConfigForModel('gemini-3-flash-preview');
+  assert.deepEqual(g3Flash.thinkingConfig, { thinkingLevel: 'minimal' });
+
+  const g20 = buildGenerationConfigForModel('gemini-2.0-flash');
+  assert.equal('thinkingConfig' in g20, false);
+
+  const g25Pro = buildGenerationConfigForModel('gemini-2.5-pro');
+  assert.equal('thinkingConfig' in g25Pro, false);
 });

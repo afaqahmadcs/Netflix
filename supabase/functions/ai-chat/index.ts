@@ -2213,6 +2213,27 @@ interface GeminiCallResult {
   errorMessage?: string;
 }
 
+/**
+ * Build a low-latency generationConfig safely tailored to the configured Gemini model.
+ * - gemini-2.5-flash* enables thinking by default, adding 2-6s per tool round; setting
+ *   thinkingBudget: 0 cuts latency dramatically while preserving tool-calling accuracy.
+ * - gemini-3*-flash* uses thinkingLevel: "minimal".
+ * - gemini-2.0-* and gemini-2.5-pro do not receive unsupported/invalid thinking fields.
+ */
+export function buildGenerationConfigForModel(model: string): Record<string, unknown> {
+  const config: Record<string, unknown> = {
+    temperature: 0.25,
+    maxOutputTokens: 550,
+  };
+  const m = String(model || '').trim().toLowerCase();
+  if (/^gemini-2\.5-flash/.test(m)) {
+    config.thinkingConfig = { thinkingBudget: 0 };
+  } else if (/^gemini-3/.test(m) && /flash/.test(m)) {
+    config.thinkingConfig = { thinkingLevel: 'minimal' };
+  }
+  return config;
+}
+
 export async function callGemini(
   apiKey: string,
   model: string,
@@ -2231,10 +2252,7 @@ export async function callGemini(
   const requestBody: Record<string, unknown> = {
     systemInstruction: { parts: [{ text: systemText }] },
     contents,
-    generationConfig: {
-      temperature: 0.3,
-      maxOutputTokens: 700,
-    },
+    generationConfig: buildGenerationConfigForModel(model),
   };
   if (!disableTools) {
     requestBody.tools = GEMINI_TOOL_DECLARATIONS;
